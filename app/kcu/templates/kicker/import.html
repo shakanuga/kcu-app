@@ -41,6 +41,11 @@
       <a class="btn" href="{{ url_for('kicker.namen') }}">Namen zuordnen →</a>
       {% else %}<p class="muted">Alle Namen sind zugeordnet. 👌</p>{% endif %}
     </section>
+    <section class="card">
+      <h3>Namen &amp; Termine übernehmen</h3>
+      <p class="small muted">Vorschlagsdatei mit Zuordnungen je Turnier (wer steckt hinter welchem Spitznamen) und Terminen mit Motto – mit Vorschau.</p>
+      <a class="btn" href="{{ url_for('kicker.vorschlaege') }}">Vorschläge hochladen →</a>
+    </section>
     <p class="hint">Bisher {{ n_total }} Turniere in der App.</p>
   </div>
 </div>

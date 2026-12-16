@@ -62,12 +62,13 @@ wie eine App auf den Startbildschirm legen.
 |---|---|
 | **Rangliste** | ★ Sterne (= gewonnene Spiele), Siegquote, Turniersiege, Tordifferenz, Form; Filter nach Jahr und Disziplin (Kicker, Bierpong, Flunkyball) |
 | **Wertung** | pro Spielabend zählt nur der **erste Modus** – die Runden danach laufen als „zum Spaß“ und lassen sich zuschalten; auf jeder Turnierseite von Hand änderbar |
+| **Jahresstatistik** | Highlights (Kicker-Doofer, Pechvogel, Fliegenfänger, Einzelkämpfer …), Werte pro Spiel/Turnier, automatische Fun Facts, Duos, Gegner-Matrix, Platzierungen je Monat, Zeitstrahl mit Terminen – alles als Excel-Download |
 | **Spielerprofile** | Traumpartner, Angstgegner, Lieblingsopfer, Serien, Zu-Null-Siege, „Kasten“-Pleiten, Verlauf pro Jahr |
 | **Eigene Turniere** | alle Modi wie im [Kickertool](https://kickertool.de): Monster-DYP, Whist, Mit Leben (Last Man Standing), Jeder gegen jeden (einzeln oder Teams), Schweizer System, K.-o. (mit Spiel um Platz 3), Doppel-K.-o. |
 | **Turnier-Extras** | Teams zufällig, selbst oder ausgeglichen nach Stärke; Setzliste; Freilose; Turnierbaum; Buchholz-Wertung; Kasten-Strafe direkt aus dem Ergebnis |
 | **TV-Ansicht** | Vollbild für Laptop am Fernseher, aktualisiert sich selbst: aktuelles Spiel, nächste Spiele, Tabelle bzw. Turnierbaum; per **Gast-Link** auch ohne Anmeldung (z. B. für einen Smart-TV) |
 | **Spielzeit-Timer** | Countdown pro Spiel (z. B. 2 Minuten), startet/pausiert auf allen Handys und dem Fernseher gleichzeitig, mit Signalton |
-| **Kickertool** | Import von Exporten (JSON, `.ktool`, auch als ZIP), Export eigener Turniere als JSON; Spitznamen werden Mitgliedern zugeordnet, Gäste zählen nicht |
+| **Kickertool** | Import von Exporten (JSON, `.ktool`, auch als ZIP), Export eigener Turniere als JSON; Spitznamen werden Mitgliedern zugeordnet, Gäste zählen nicht; **Namen je Turnier prüfen** (Joke-Namen landen nicht im Profil, Platzhalter = Mitspieler allein); Vorschlagsdatei für Zuordnungen und Termine mit Vorschau |
 
 ### Technik
 - **Als App installierbar** (PWA) auf Android, iPhone und Desktop, mit Offline-Hinweis

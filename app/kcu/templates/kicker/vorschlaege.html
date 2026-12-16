@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Vorschläge übernehmen{% endblock %}
+{% block content %}
+<a class="back" href="{{ url_for('kicker.importieren') }}">← Import</a>
+<h1 class="page-title">Namen &amp; Termine übernehmen</h1>
+
+{% if names is none %}
+<form class="card form" method="post" enctype="multipart/form-data">
+  <input type="hidden" name="csrf" value="{{ csrf_token }}">
+  <label>Vorschlagsdatei (.json)
+    <input type="file" name="file" accept=".json,application/json" required>
+  </label>
+  <button class="btn btn-primary">Vorschau anzeigen</button>
+  <p class="hint">Enthält Vorschläge, wer in welchem Turnier hinter welchem Namen steckt, und Termine mit Motto/Anekdote.
+    Erst kommt eine Vorschau, übernommen wird erst nach Bestätigung. Turniere, die schon von Hand geprüft wurden, bleiben unverändert.
+    Die Zuordnungen gelten nur für das jeweilige Turnier – nichts davon landet als Spitzname im Profil.</p>
+</form>
+{% else %}
+<form class="card form" method="post">
+  <input type="hidden" name="csrf" value="{{ csrf_token }}">
+  <textarea name="data" hidden>{{ raw }}</textarea>
+  <p>{{ names | selectattr('state', 'equalto', 'ok') | list | length }} Zuordnungen und
+     {{ events | selectattr('state', 'in', ['neu', 'notiz']) | list | length }} Termine werden übernommen.</p>
+  <div class="actions">
+    <button class="btn btn-primary" name="apply" value="1">Übernehmen</button>
+    <a class="btn" href="{{ url_for('kicker.vorschlaege') }}">Abbrechen</a>
+  </div>
+</form>
+
+<div class="grid-2">
+  <section class="card">
+    <h3>Spielernamen je Turnier</h3>
+    <div class="table-wrap">
+    <table class="tbl">
+      <thead><tr><th>Turnier</th><th>Name</th><th>→</th></tr></thead>
+      <tbody>
+      {% for e in names %}
+      <tr class="{{ 'row-warn' if e.state == 'fehler' }}">
+        <td class="small">{{ e.turnier }}</td><td>{{ e.name }}</td>
+        <td>{% if e.state == 'ok' %}<b>{{ e.ziel }}</b>{% else %}<small class="{{ 'red' if e.state == 'fehler' else 'muted' }}">{{ e.msg }}</small>{% endif %}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </section>
+  <section class="card">
+    <h3>Termine</h3>
+    <ul class="feed">
+      {% for e in events %}
+      <li><span class="feed-who">{{ e.datum | date_de }} · {{ e.titel }}</span>
+        <span class="feed-what {{ 'red' if e.state == 'fehler' else 'muted' }}">{{ e.msg }}{% if e.text and e.state in ('neu', 'notiz') %}: „{{ e.text }}“{% endif %}</span></li>
+      {% endfor %}
+    </ul>
+  </section>
+</div>
+{% endif %}
+{% endblock %}

@@ -12,6 +12,52 @@
   <div class="actions"><a class="btn btn-small" href="{{ url_for('kicker.export', tid=t.id) }}" download>⬇︎ Export (JSON)</a></div>
 </div>
 
+{% if names is not none %}
+<section class="card" id="namen">
+  <div class="card-head">
+    <h3>Wer hat hier gespielt?</h3>
+    <span class="small {{ 'muted' if t.names_checked else 'red' }}">{% if t.names_checked %}✓ geprüft am {{ t.names_checked[:10] | date_de }}{% else %}⚠ noch nicht geprüft{% endif %}</span>
+  </div>
+  <p class="small muted">Die Zuordnung gilt nur für dieses Turnier – Spitznamen landen nicht im Profil.
+    „Automatisch“ nimmt Rufname, Vorname oder die Spitznamen-Liste. <b>Platzhalter</b> = Fantasiename, weil ein Spieler fehlte: Wer mit ihm im Team stand, hat allein gespielt.</p>
+  <form method="post" class="form">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}">
+    <input type="hidden" name="zuordnung" value="1">
+    <div class="table-wrap">
+    <table class="tbl names-tbl">
+      <thead><tr><th class="r">Pl.</th><th>Name im Turnier</th><th class="r">S–N</th><th class="r hide-s">Tore</th><th class="hide-s">spielte mit</th><th>Wer war das?</th></tr></thead>
+      <tbody>
+      {% for r in names %}
+      <tr class="{{ 'row-warn' if r.double or r.kind == 'unbekannt' }}">
+        <td class="r">{{ r.place or '–' }}</td>
+        <td><b>{{ r.name }}</b>{% if r.double %}<br><small class="red">⚠ gleiche Person wie ein anderer Name hier</small>{% endif %}</td>
+        <td class="r">{{ r.wins }}–{{ r.losses }}</td>
+        <td class="r hide-s">{{ r.gf }}:{{ r.ga }}</td>
+        <td class="hide-s small muted">{{ r.mates }}</td>
+        <td>
+          <select name="n__{{ r.name }}">
+            <option value="" {{ 'selected' if r.sel == '' }}>Automatisch ({{ r.auto }})</option>
+            <optgroup label="Mitglieder">
+            {% for m in members %}<option value="{{ m.id }}" {{ 'selected' if r.sel == m.id|string }}>{{ m.short or m.name }}{% if m.status != 'aktiv' %} ({{ m.status }}){% endif %}</option>{% endfor %}
+            </optgroup>
+            <option value="gast" {{ 'selected' if r.sel == 'gast' }}>Gast (zählt nicht)</option>
+            <option value="platzhalter" {{ 'selected' if r.sel == 'platzhalter' }}>Platzhalter (Mitspieler allein)</option>
+          </select>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    <label class="check"><input type="checkbox" name="geprueft" value="1" checked> Turnier als geprüft markieren</label>
+    <div class="actions">
+      <button class="btn btn-primary">Zuordnung speichern</button>
+      {% if next_unchecked %}<a class="btn" href="{{ url_for('kicker.turnier', tid=next_unchecked.id) }}#namen">Nächstes ungeprüftes: {{ next_unchecked.name }} →</a>{% endif %}
+    </div>
+  </form>
+</section>
+{% endif %}
+
 {% if bracket %}
 <section class="card bracket-card">
   <h3>Turnierbaum</h3>

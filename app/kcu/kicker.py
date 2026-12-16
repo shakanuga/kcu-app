@@ -8,7 +8,7 @@ from datetime import date, datetime
 
 from flask import Blueprint, abort, flash, g, jsonify, redirect, render_template, request, url_for
 
-from . import auth, kmodes, kstats, ktimport
+from . import auth, kjahr, kmodes, kstats, ktimport
 from .db import get_db, get_settings
 from .views import actor, require
 
@@ -97,7 +97,7 @@ def _winners(tids, res, db):
     q = "SELECT * FROM kt_standings WHERE place=1 AND tournament_id IN (%s)" % ",".join("?" * len(tids))
     for r in db.execute(q, tids):
         names = json.loads(r["players"]) if r["players"] else [r["name"]]
-        out.setdefault(r["tournament_id"], []).append(" & ".join(res.label(n) for n in names))
+        out.setdefault(r["tournament_id"], []).append(" & ".join(res.label(n, r["tournament_id"]) for n in names))
     return {k: " / ".join(v) for k, v in out.items()}
 
 
@@ -114,11 +114,11 @@ def spieler(mid):
     stats, _ = kstats.compute(matches, res, min_pair=3)
     p = stats.get(mid)
     tit = kstats.titles("kicker", year or None, db=db, resolver=res, counted_only=True).get(mid, {"gold": 0, "silver": 0, "bronze": 0, "won": []})
-    mine = [x for x in matches if mid in {res.member_id(n) for n in x["t1"] + x["t2"]}]
+    mine = [x for x in matches if mid in {res.member_id(n, x["tournament_id"]) for n in x["t1"] + x["t2"]}]
     per_year = defaultdict(lambda: {"games": 0, "wins": 0})
     for x in kstats.load_matches("kicker", None, db=db, counted_only=True):
-        ids1 = {res.member_id(n) for n in x["t1"]}
-        ids2 = {res.member_id(n) for n in x["t2"]}
+        ids1 = {res.member_id(n, x["tournament_id"]) for n in x["t1"]}
+        ids2 = {res.member_id(n, x["tournament_id"]) for n in x["t2"]}
         if mid in ids1 or mid in ids2:
             y = x["t_date"][:4]
             per_year[y]["games"] += 1
@@ -162,6 +162,13 @@ def turnier(tid):
             db.commit()
             flash(f"Turnier „{t['name']}“ gelöscht.", "ok")
             return redirect(url_for("kicker.turniere"))
+        if "zuordnung" in request.form:
+            n = _save_names(db, tid, request.form)
+            if request.form.get("geprueft"):
+                db.execute("UPDATE kt_tournaments SET names_checked=datetime('now') WHERE id=?", (tid,))
+            db.commit()
+            flash(f"Zuordnung gespeichert ({n} Namen).", "ok")
+            return redirect(url_for("kicker.turnier", tid=tid) + "#namen")
         if "wertung" in request.form:
             val = {"auto": None, "ja": 1, "nein": 0}.get(request.form.get("wertung"), None)
             db.execute("UPDATE kt_tournaments SET counts=? WHERE id=?", (val, tid))
@@ -183,7 +190,7 @@ def turnier(tid):
     st = []
     for s in standings:
         names = json.loads(s["players"]) if s["players"] else [s["name"]]
-        st.append({"place": s["place"], "label": " & ".join(res.label(n) for n in names), "raw": s["name"],
+        st.append({"place": s["place"], "label": " & ".join(res.label(n, tid) for n in names), "raw": s["name"],
                    "team": bool(s["players"])})
     rounds = defaultdict(list)
     for m in matches:
@@ -194,9 +201,115 @@ def turnier(tid):
     bracket = []
     if t["source"] == "live" and _opts(t).get("mode") in kmodes.BRACKET_MODES:
         bracket = _bracket_columns(t, _live_matches(db, tid))
+    names = _name_rows(db, tid, matches, standings, res) if auth.can("kicker_verwalten") else None
+    members = db.execute("SELECT id, name, short, status FROM members ORDER BY CASE status WHEN 'aktiv' THEN 0 "
+                         "WHEN 'ehren' THEN 1 ELSE 2 END, sort, name").fetchall() if names is not None else []
+    nxt = db.execute("SELECT id, name FROM kt_tournaments WHERE discipline='kicker' AND names_checked IS NULL AND id<>? "
+                     "ORDER BY date, id LIMIT 1", (tid,)).fetchone() if names is not None else None
     return render_template("kicker/turnier.html", t=t, rounds=sorted(rounds.items(), key=order),
                            standings=st, res=res, n=len(matches), bracket=bracket, bye=kmodes.BYE,
-                           wertung=kstats.counting_info(db).get(tid, (False, "auto")))
+                           wertung=kstats.counting_info(db).get(tid, (False, "auto")),
+                           names=names, members=members, next_unchecked=nxt)
+
+
+NAME_KINDS = ("gast", "platzhalter")
+
+
+def _name_rows(db, tid, matches, standings, res):
+    """Alle Namen eines Turniers mit Bilanz und aktueller Zuordnung – für die Prüfung von Hand."""
+    rows = {}
+
+    def row(n):
+        k = kstats.Resolver._key(n)
+        if k not in rows:
+            rows[k] = {"name": n, "key": k, "games": 0, "wins": 0, "losses": 0, "gf": 0, "ga": 0, "place": None,
+                       "mates": defaultdict(int)}
+        return rows[k]
+
+    for m in matches:
+        for side, other, gf, ga in ((m["t1"], m["t2"], m["score1"], m["score2"]), (m["t2"], m["t1"], m["score2"], m["score1"])):
+            for n in side:
+                r = row(n)
+                r["games"] += 1
+                r["gf"] += gf
+                r["ga"] += ga
+                r["wins"] += gf > ga
+                r["losses"] += gf < ga
+                for mate in side:
+                    if mate != n:
+                        r["mates"][mate] += 1
+    for s in standings:
+        for n in (json.loads(s["players"]) if s["players"] else [s["name"]]):
+            row(n)["place"] = s["place"]
+    own = {r["name"]: (r["member_id"], r["kind"]) for r in db.execute(
+        "SELECT name, member_id, kind FROM kt_names WHERE tournament_id=?", (tid,))}
+    out = []
+    for k, r in rows.items():
+        mid, kind, src = res.lookup(r["name"], tid)
+        gmid, gkind, gsrc = res.lookup(r["name"])
+        r["mid"], r["kind"], r["src"] = mid, kind, src
+        r["auto"] = (res.label(r["name"]) if gmid else {"gast": "Gast", "unbekannt": "unbekannt"}.get(gkind, gkind))
+        r["sel"] = ("" if k not in own else (str(own[k][0]) if own[k][1] == "mitglied" and own[k][0] else own[k][1]))
+        r["mates"] = ", ".join(res.label(x, tid) if not res.placeholder(x, tid) else "(allein)"
+                               for x, _ in sorted(r["mates"].items(), key=lambda kv: -kv[1])[:4])
+        out.append(r)
+    # Zwei Namen im selben Turnier -> dasselbe Mitglied: kann nicht stimmen
+    by_mid = defaultdict(list)
+    for r in out:
+        if r["mid"]:
+            by_mid[r["mid"]].append(r["name"])
+    for r in out:
+        r["double"] = r["mid"] and len(by_mid[r["mid"]]) > 1
+    out.sort(key=lambda r: (r["place"] is None, r["place"] or 0, r["name"].lower()))
+    return out
+
+
+def _save_names(db, tid, form):
+    n = 0
+    for key, val in form.items():
+        if not key.startswith("n__"):
+            continue
+        name = kstats.Resolver._key(key[3:])[:80]
+        if not name:
+            continue
+        if val == "":
+            db.execute("DELETE FROM kt_names WHERE tournament_id=? AND name=?", (tid, name))
+        elif val in NAME_KINDS:
+            db.execute("INSERT INTO kt_names(tournament_id, name, member_id, kind) VALUES (?,?,NULL,?) "
+                       "ON CONFLICT(tournament_id, name) DO UPDATE SET member_id=NULL, kind=excluded.kind", (tid, name, val))
+        elif val.isdigit():
+            db.execute("INSERT INTO kt_names(tournament_id, name, member_id, kind) VALUES (?,?,?,'mitglied') "
+                       "ON CONFLICT(tournament_id, name) DO UPDATE SET member_id=excluded.member_id, kind='mitglied'",
+                       (tid, name, int(val)))
+        else:
+            continue
+        n += 1
+    return n
+
+
+# =============================================================================
+# Jahresstatistik
+# =============================================================================
+
+@bp.route("/jahr")
+@bp.route("/jahr/<int:year>")
+def jahr(year=None):
+    db = get_db()
+    ys = kjahr.years(db)
+    if year is None:
+        if not ys:
+            return redirect(url_for("kicker.index"))
+        return redirect(url_for("kicker.jahr", year=int(ys[0])))
+    d = kjahr.compute(year, db)
+    return render_template("kicker/jahr.html", d=d, years=ys, year=str(year))
+
+
+@bp.route("/jahr/<int:year>.xlsx")
+def jahr_excel(year):
+    from flask import Response
+    data = kjahr.excel(kjahr.compute(year, get_db()))
+    return Response(data, mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f'attachment; filename="KCU-Kicker-{year}.xlsx"'})
 
 
 # =============================================================================
@@ -296,13 +409,115 @@ def _ensure_standings(db, tid):
 def _unknown_names(db, res):
     counts = defaultdict(int)
     last = {}
-    for r in db.execute("SELECT m.team1, m.team2, t.date FROM kt_matches m JOIN kt_tournaments t ON t.id=m.tournament_id "
-                        "WHERE t.discipline='kicker'"):
+    for r in db.execute("SELECT m.tournament_id, m.team1, m.team2, t.date FROM kt_matches m "
+                        "JOIN kt_tournaments t ON t.id=m.tournament_id WHERE t.discipline='kicker'"):
         for n in json.loads(r["team1"]) + json.loads(r["team2"]):
-            if not res.known(n):
+            if not res.known(n, r["tournament_id"]):
                 counts[n] += 1
                 last[n] = max(last.get(n, ""), r["date"])
     return sorted(({"name": n, "count": c, "last": last[n]} for n, c in counts.items()), key=lambda x: -x["count"])
+
+
+# --- Vorschläge (Zuordnungen je Turnier + Termine) aus einer JSON-Datei --------------------------
+
+def _plan_suggestions(db, data):
+    """Prüft eine Vorschlagsdatei und sagt, was passieren würde. Schreibt nichts."""
+    if not isinstance(data, dict) or data.get("kcu_vorschlag") != 1:
+        raise ValueError("Keine KCU-Vorschlagsdatei (Feld „kcu_vorschlag“: 1 fehlt).")
+    res = kstats.Resolver(db)
+    by_ext = {r["ext_id"]: r for r in db.execute("SELECT id, ext_id, name, date, names_checked FROM kt_tournaments "
+                                                  "WHERE ext_id IS NOT NULL")}
+    names = []
+    for z in data.get("zuordnungen") or []:
+        t = by_ext.get(z.get("turnier"))
+        raw = " ".join(str(z.get("name") or "").split())
+        art = z.get("art") or "mitglied"
+        e = {"turnier": t["name"] if t else z.get("turniername") or z.get("turnier"), "tid": t["id"] if t else None,
+             "name": raw, "art": art, "ziel": None, "state": "ok", "msg": ""}
+        if not t:
+            e["state"], e["msg"] = "fehler", "Turnier noch nicht importiert"
+        elif t["names_checked"]:
+            e["state"], e["msg"] = "skip", "Turnier schon von Hand geprüft – bleibt, wie es ist"
+        elif art in NAME_KINDS:
+            e["ziel"] = {"gast": "Gast", "platzhalter": "Platzhalter"}[art]
+        elif art == "mitglied":
+            mid = res.member_id(z.get("spieler"))
+            if not mid:
+                e["state"], e["msg"] = "fehler", f"Mitglied „{z.get('spieler')}“ nicht gefunden"
+            else:
+                e["mid"], e["ziel"] = mid, res.label(z.get("spieler"))
+        else:
+            e["state"], e["msg"] = "fehler", f"unbekannte Art „{art}“"
+        names.append(e)
+    events = []
+    for x in data.get("termine") or []:
+        d = str(x.get("datum") or "")[:10]
+        try:
+            datetime.strptime(d, "%Y-%m-%d")
+        except ValueError:
+            events.append({"state": "fehler", "titel": x.get("titel"), "datum": d, "msg": "Datum fehlt/ungültig"})
+            continue
+        bis = str(x.get("bis") or "")[:10] or None
+        text = " ".join(str(x.get("text") or "").split())[:300]
+        ex = db.execute("SELECT id, title, note FROM events WHERE date=? ORDER BY id LIMIT 1", (d,)).fetchone()
+        e = {"datum": d, "bis": bis, "titel": (x.get("titel") or "Termin")[:100], "text": text, "eid": ex["id"] if ex else None}
+        if ex:
+            if not text or text in (ex["note"] or ""):
+                e["state"], e["msg"] = "skip", f"gibt es schon („{ex['title']}“)"
+            else:
+                e["state"], e["msg"] = "notiz", f"Text wird bei „{ex['title']}“ ergänzt"
+        else:
+            e["state"], e["msg"] = "neu", "wird als Termin angelegt"
+        events.append(e)
+    return names, events
+
+
+def _apply_suggestions(db, names, events):
+    n_names = n_ev = 0
+    for e in names:
+        if e["state"] != "ok":
+            continue
+        val = str(e["mid"]) if e["art"] == "mitglied" else e["art"]
+        n_names += _save_names(db, e["tid"], {"n__" + e["name"]: val})
+    for e in events:
+        if e["state"] == "notiz":
+            note = db.execute("SELECT note FROM events WHERE id=?", (e["eid"],)).fetchone()["note"] or ""
+            db.execute("UPDATE events SET note=? WHERE id=?", ((note + "\n" + e["text"]).strip()[:500], e["eid"]))
+            n_ev += 1
+        elif e["state"] == "neu":
+            label = None
+            if e["bis"] and e["bis"] != e["datum"]:
+                a, b = e["datum"], e["bis"]
+                label = f"{int(a[8:])}.–{int(b[8:])}.{int(b[5:7])}.{b[:4]}" if a[:7] == b[:7] else \
+                    f"{int(a[8:])}.{int(a[5:7])}.–{int(b[8:])}.{int(b[5:7])}.{b[:4]}"
+            # Vergangene Termine: keine Zusagen, keine Benachrichtigung
+            db.execute("INSERT INTO events(title, date, label, note, rsvp, kind) VALUES (?,?,?,?,0,'event')",
+                       (e["titel"], e["datum"], label, e["text"] or None))
+            n_ev += 1
+    return n_names, n_ev
+
+
+@bp.route("/vorschlaege", methods=["GET", "POST"])
+@require("kicker_verwalten")
+def vorschlaege():
+    db = get_db()
+    names = events = None
+    raw = ""
+    if request.method == "POST":
+        up = request.files.get("file")
+        raw = up.read(5 * 1024 * 1024).decode("utf-8-sig", "replace") if up and up.filename else (request.form.get("data") or "")
+        try:
+            data = json.loads(raw)
+            names, events = _plan_suggestions(db, data)
+        except (ValueError, json.JSONDecodeError) as e:
+            flash(f"Datei nicht verstanden: {e}", "error")
+            return redirect(url_for("kicker.vorschlaege"))
+        if request.form.get("apply"):
+            nn, ne = _apply_suggestions(db, names, events)
+            db.commit()
+            flash(f"Übernommen: {nn} Namenszuordnungen, {ne} Termine. Bitte die Turniere jetzt einzeln prüfen.", "ok")
+            return redirect(url_for("kicker.turniere", d="kicker"))
+    return render_template("kicker/vorschlaege.html", names=names, events=events, raw=raw)
 
 
 @bp.route("/namen", methods=["GET", "POST"])

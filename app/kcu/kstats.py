@@ -9,7 +9,10 @@ DISCIPLINE_LABEL = {"kicker": "Kicker", "bierpong": "Bierpong", "flunky": "Flunk
 
 
 class Resolver:
-    """Spielername -> Mitglied (über Spitznamen-Tabelle, Rufname, Vorname, vollen Namen)."""
+    """Spielername -> Mitglied.
+
+    Reihenfolge: 1. Zuordnung für genau dieses Turnier (kt_names), 2. Spitznamen-Tabelle (player_aliases),
+    3. Rufname / voller Name / eindeutiger Vorname. Ohne Turnier-ID gelten nur 2. und 3."""
 
     def __init__(self, db=None):
         db = db or get_db()
@@ -21,6 +24,10 @@ class Resolver:
                 self.ignored.add(r["alias"])
             elif r["member_id"]:
                 self.alias[r["alias"]] = r["member_id"]
+        self.tmap = {}   # (turnier, name) -> (member_id | None, art)
+        for r in db.execute("SELECT tournament_id, name, member_id, kind FROM kt_names"):
+            if r["kind"] != "mitglied" or r["member_id"] in self.members:
+                self.tmap[(r["tournament_id"], r["name"])] = (r["member_id"] if r["kind"] == "mitglied" else None, r["kind"])
         self.auto = {}
         first_count = defaultdict(int)
         for m in self.members.values():
@@ -33,22 +40,42 @@ class Resolver:
             if first and first_count[first] == 1:
                 self.auto.setdefault(first, m["id"])
 
-    def member_id(self, name):
-        k = (name or "").strip().lower()
-        if not k or k in self.ignored:
-            return None
-        return self.alias.get(k) or self.auto.get(k)
+    @staticmethod
+    def _key(name):
+        return " ".join((name or "").split()).lower()
 
-    def label(self, name):
-        mid = self.member_id(name)
+    def lookup(self, name, tid=None):
+        """(member_id | None, art, quelle) – art: mitglied | gast | platzhalter | unbekannt;
+        quelle: turnier | spitzname | automatisch | None."""
+        k = self._key(name)
+        if not k:
+            return None, "unbekannt", None
+        if tid is not None and (tid, k) in self.tmap:
+            mid, kind = self.tmap[(tid, k)]
+            return mid, kind, "turnier"
+        if k in self.ignored:
+            return None, "gast", "spitzname"
+        if k in self.alias:
+            return self.alias[k], "mitglied", "spitzname"
+        if k in self.auto:
+            return self.auto[k], "mitglied", "automatisch"
+        return None, "unbekannt", None
+
+    def member_id(self, name, tid=None):
+        return self.lookup(name, tid)[0]
+
+    def placeholder(self, name, tid=None):
+        return self.lookup(name, tid)[1] == "platzhalter"
+
+    def label(self, name, tid=None):
+        mid = self.member_id(name, tid)
         if mid:
             m = self.members[mid]
             return m["short"] or m["name"]
         return name
 
-    def known(self, name):
-        k = (name or "").strip().lower()
-        return k in self.ignored or self.member_id(name) is not None
+    def known(self, name, tid=None):
+        return self.lookup(name, tid)[1] != "unbekannt"
 
 
 def _evening(first_played, date):
@@ -139,7 +166,8 @@ def compute(matches, resolver, min_pair=5):
     records = {"biggest": None}
     for m in matches:
         s1, s2 = m["score1"], m["score2"]
-        sides = [[resolver.member_id(n) for n in m["t1"]], [resolver.member_id(n) for n in m["t2"]]]
+        tid = m["tournament_id"]
+        sides = [[resolver.member_id(n, tid) for n in m["t1"]], [resolver.member_id(n, tid) for n in m["t2"]]]
         for si, side in enumerate(sides):
             gf, ga = (s1, s2) if si == 0 else (s2, s1)
             won, lost = gf > ga, gf < ga
@@ -154,14 +182,14 @@ def compute(matches, resolver, min_pair=5):
                 if won:
                     p["wins"] += 1
                     p["streak"] = p["streak"] + 1 if p["streak"] >= 0 else 1
-                    if ga == 0 and gf >= 5:
+                    if ga == 0:            # zu null = ohne Gegentor, egal wie hoch
                         p["shutout_wins"] += 1
                     if ga == 0 and gf >= 10:
                         p["kasten_wins"] += 1
                 elif lost:
                     p["losses"] += 1
                     p["streak"] = p["streak"] - 1 if p["streak"] <= 0 else -1
-                    if gf == 0 and ga >= 5:
+                    if gf == 0:
                         p["shutout_losses"] += 1
                     if gf == 0 and ga >= 10:
                         p["kasten_losses"] += 1
@@ -227,9 +255,10 @@ def titles(discipline="kicker", year=None, db=None, resolver=None, counted_only=
     for r in db.execute(q, args):
         if keep is not None and r["tournament_id"] not in keep:
             continue
-        names = json.loads(r["players"]) if r["players"] else _split_team(r["name"], resolver)
+        tid = r["tournament_id"]
+        names = json.loads(r["players"]) if r["players"] else _split_team(r["name"], resolver, tid)
         for n in names:
-            mid = resolver.member_id(n)
+            mid = resolver.member_id(n, tid)
             if not mid:
                 continue
             key = {1: "gold", 2: "silver", 3: "bronze"}[r["place"]]
@@ -239,11 +268,11 @@ def titles(discipline="kicker", year=None, db=None, resolver=None, counted_only=
     return res
 
 
-def _split_team(name, resolver):
+def _split_team(name, resolver, tid=None):
     for sep in (" | ", "/", " und ", " & ", "-", ","):
         if sep in name:
             parts = [x.strip() for x in name.split(sep) if x.strip()]
-            if parts and all(resolver.member_id(x) for x in parts):
+            if parts and all(resolver.member_id(x, tid) for x in parts):
                 return parts
     return [name]
 

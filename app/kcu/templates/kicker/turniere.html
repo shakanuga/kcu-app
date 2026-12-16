@@ -17,7 +17,7 @@
   <a class="list-card" href="{{ url_for('kicker.live', tid=t.id) if t.status == 'laeuft' else url_for('kicker.turnier', tid=t.id) }}">
     <span class="lc-date"><b>{{ t.date[8:10] }}</b><small>{{ t.date[5:7] }}/{{ t.date[2:4] }}</small></span>
     <span class="lc-body">
-      <b>{{ t.name }}{% if t.status == 'laeuft' %} <span class="tag tag-red">läuft</span>{% endif %}{% if t.discipline != 'kicker' %} <span class="tag">{{ discipline_label(t.discipline) }}</span>{% endif %}{% set c = counting.get(t.id, (false, 'auto')) %}{% if t.discipline == 'kicker' %}{% if c[0] %} <span class="tag tag-green" title="zählt für die Statistik">🏅 Wertung</span>{% else %} <span class="tag" title="zählt nicht für die Statistik">🎉 zum Spaß</span>{% endif %}{% endif %}</b>
+      <b>{{ t.name }}{% if t.status == 'laeuft' %} <span class="tag tag-red">läuft</span>{% endif %}{% if t.discipline != 'kicker' %} <span class="tag">{{ discipline_label(t.discipline) }}</span>{% endif %}{% set c = counting.get(t.id, (false, 'auto')) %}{% if t.discipline == 'kicker' %}{% if c[0] %} <span class="tag tag-green" title="zählt für die Statistik">🏅 Wertung</span>{% else %} <span class="tag" title="zählt nicht für die Statistik">🎉 zum Spaß</span>{% endif %}{% endif %}{% if can('kicker_verwalten') and t.discipline == 'kicker' and t.source != 'live' %}{% if t.names_checked %} <span class="tag" title="Spielernamen geprüft">✓ Namen</span>{% else %} <span class="tag tag-red" title="Spielernamen noch nicht geprüft">⚠ Namen prüfen</span>{% endif %}{% endif %}</b>
       <small>{{ mode_label(t.mode) }} · {{ t.n }} Spiele{% if winners.get(t.id) %} · 🏆 {{ winners[t.id] }}{% endif %}{% if t.source == 'live' %} · in der App gespielt{% endif %}</small>
     </span>
   </a>

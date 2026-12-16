@@ -950,3 +950,52 @@ a.player:hover { border-color: var(--blue); }
 .ktimer.tv b { font-size: 4.2vw; }
 .ktimer.tv .ktimer-ico { font-size: 2vw; }
 @media (max-width: 760px) { .ktimer.tv b { font-size: 9vw; } }
+
+/* Kicker: Namen je Turnier prüfen */
+.names-tbl select { min-width: 160px; max-width: 100%; }
+.names-tbl tr.row-warn td { background: rgba(240,178,74,.08); }
+.names-tbl td { vertical-align: middle; }
+i.solo { color: var(--muted); font-style: italic; }
+
+/* Kicker: Jahresstatistik */
+@media (min-width: 760px) { .kpis-4 { grid-template-columns: repeat(4, 1fr); } }
+.jahr-podest { display: grid; grid-template-columns: repeat(3, 1fr); align-items: end; gap: 10px; text-align: center; padding-bottom: 0; overflow: hidden; }
+.jahr-podest .jp { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.jahr-podest .jp b { font-family: var(--display); font-size: 1.6rem; letter-spacing: .03em; }
+.jahr-podest .jp small { color: var(--muted); }
+.jahr-podest .jp-block { margin-top: 8px; border-radius: 10px 10px 0 0; font-family: var(--display); font-size: 2.2rem; color: #fff;
+  display: flex; align-items: center; justify-content: center; }
+.jahr-podest .jp-1 .jp-block { height: 110px; background: linear-gradient(180deg, #d9a93a, #8a6a1e); }
+.jahr-podest .jp-2 .jp-block { height: 80px; background: linear-gradient(180deg, #9aa3ad, #5b626a); }
+.jahr-podest .jp-3 .jp-block { height: 60px; background: linear-gradient(180deg, #b77a45, #6e4627); }
+.timeline { list-style: none; margin: 0; padding: 0 0 0 14px; border-left: 2px solid var(--line); }
+.timeline li { position: relative; display: flex; gap: 14px; padding: 8px 0 8px 10px; align-items: baseline; flex-wrap: wrap; }
+.timeline li::before { content: ""; position: absolute; left: -21px; top: 14px; width: 12px; height: 12px; border-radius: 50%; background: var(--blue); border: 2px solid var(--card); }
+.timeline li.tl-turnier::before { background: var(--red); }
+.timeline li.tl-feier::before { background: var(--amber); }
+.timeline .tl-date { color: var(--muted); font-family: var(--cond); font-weight: 700; min-width: 120px; }
+.timeline .tl-body { flex: 1; min-width: 200px; }
+.timeline .tl-note { display: block; color: var(--muted); font-style: italic; margin-top: 2px; }
+.hl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin-top: 8px; }
+.hl { background: var(--card-2); border-radius: 12px; padding: 12px 14px; min-width: 0; }
+.hl h4 { margin: 0 0 8px; font-family: var(--cond); text-transform: uppercase; letter-spacing: .06em; font-size: .85rem; color: var(--muted); }
+.hl ol { margin: 0; padding: 0; list-style: none; counter-reset: hl; }
+.hl li { counter-increment: hl; display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; }
+.hl li span { overflow-wrap: anywhere; }
+.hl li span::before { content: counter(hl) ". "; color: var(--muted); }
+.hl li:first-child span { font-weight: 700; color: var(--text); }
+.hl li b { white-space: nowrap; }
+details.more { margin-top: 14px; }
+details.more summary { cursor: pointer; color: var(--muted); font-weight: 600; }
+.ff-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.ff { background: var(--card-2); border-radius: 12px; padding: 12px 14px; border-left: 3px solid var(--red); }
+.ff-t { display: block; font-family: var(--cond); text-transform: uppercase; letter-spacing: .06em; font-size: .8rem; color: var(--muted); }
+.ff-v { display: block; font-family: var(--display); font-size: 1.7rem; letter-spacing: .02em; }
+.ff p { margin: 4px 0 0; font-size: .92rem; }
+.places td.pl-1 { color: #f1c75b; font-weight: 700; }
+.places td.pl-pod { color: var(--green); }
+.places td.pl-last { color: #ff8f86; }
+.matrix th, .matrix td { padding: 6px 7px; white-space: nowrap; font-size: .85rem; }
+.matrix tbody th { text-align: left; text-transform: none; letter-spacing: 0; font-size: .85rem; color: var(--text); }
+.matrix td.m-plus { background: rgba(76,195,138,.12); }
+.matrix td.m-minus { background: rgba(228,66,53,.12); }

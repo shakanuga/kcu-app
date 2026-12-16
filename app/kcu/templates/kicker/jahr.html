@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+{% block title %}Jahresstatistik {{ year }}{% endblock %}
+{% block content %}
+<a class="back" href="{{ url_for('kicker.index', jahr=year) }}">← Kicker</a>
+<div class="page-head">
+  <div>
+    <p class="card-kicker">Kicker · nur Turniere mit Wertung</p>
+    <h1 class="page-title">Jahresstatistik {{ year }}</h1>
+  </div>
+  <div class="actions">
+    {% if d.meta.turniere %}<a class="btn" href="{{ url_for('kicker.jahr_excel', year=year|int) }}">⬇︎ Excel</a>{% endif %}
+  </div>
+</div>
+
+<div class="chips static filter-chips">
+  {% for y in years %}<a class="fchip {{ 'on' if y == year }}" href="{{ url_for('kicker.jahr', year=y|int) }}">{{ y }}</a>{% endfor %}
+</div>
+
+{% if can('kicker_verwalten') and (d.meta.offen or d.meta.ungeprueft) %}
+<div class="card warn-card">
+  <b>Noch nicht fertig sortiert</b>
+  {% if d.meta.ungeprueft %}<p>{{ d.meta.ungeprueft }} Turnier(e) sind noch nicht geprüft.</p>{% endif %}
+  {% if d.meta.offen %}<p>Nicht zugeordnet (zählen wie Gäste): {{ d.meta.offen | join(', ') }}</p>{% endif %}
+  <p><a class="btn btn-small" href="{{ url_for('kicker.turniere', d='kicker') }}">Turniere durchgehen →</a></p>
+</div>
+{% endif %}
+
+{% if not d.meta.turniere %}
+<div class="card empty"><p class="big-emoji">⚽</p><p>Für {{ year }} gibt es noch keine gewerteten Turniere.</p></div>
+{% else %}
+
+<div class="kpis kpis-4">
+  <div class="kpi"><span>Turniere</span><b>{{ d.meta.turniere }}</b></div>
+  <div class="kpi"><span>Spiele</span><b>{{ d.meta.spiele }}</b></div>
+  <div class="kpi"><span>Tore</span><b>{{ d.meta.tore }}</b></div>
+  <div class="kpi"><span>Spieler</span><b>{{ d.meta.spieler }}</b></div>
+</div>
+
+{% set R = d.rangliste %}
+{% if R | length >= 3 %}
+<section class="card jahr-podest">
+  {% for i in [1, 0, 2] %}{% set r = R[i] %}
+  <div class="jp jp-{{ i + 1 }}">
+    <a href="{{ url_for('kicker.spieler', mid=r.mid, jahr=year) }}"><b>{{ r.name }}</b></a>
+    <small>{{ r.siege }} Siege · {{ r.siegquote }} %</small>
+    <div class="jp-block">{{ i + 1 }}</div>
+  </div>
+  {% endfor %}
+</section>
+{% endif %}
+
+<section class="card">
+  <h3>Das Jahr im Überblick</h3>
+  {% set tby = {} %}{% for t in d.turniere %}{% set _ = tby.update({t.datum: t}) %}{% endfor %}
+  {% set evd = d.termine | map(attribute='date') | list %}
+  <ul class="timeline">
+    {% for e in d.termine %}{% set t = tby.get(e.date) %}
+    <li class="tl-{{ 'turnier' if t else ('feier' if 'feier' in (e.title|lower) else 'aktion') }}">
+      <span class="tl-date">{{ e.label or (e.date | date_de) }}</span>
+      <span class="tl-body"><b>{{ e.title }}</b>{% if t %} · <a href="{{ url_for('kicker.turnier', tid=t.id) }}">🏆 {{ t.sieger or '–' }}</a> <small class="muted">({{ t.personen }} Spieler)</small>{% endif %}
+        {% if e.note %}<small class="tl-note">{{ e.note }}</small>{% endif %}</span>
+    </li>
+    {% endfor %}
+    {% for t in d.turniere if t.datum not in evd %}
+    <li class="tl-turnier"><span class="tl-date">{{ t.datum | date_de }}</span>
+      <span class="tl-body"><b>{{ t.name }}</b> · <a href="{{ url_for('kicker.turnier', tid=t.id) }}">🏆 {{ t.sieger or '–' }}</a> <small class="muted">({{ t.personen }} Spieler)</small></span></li>
+    {% endfor %}
+  </ul>
+</section>
+
+<section class="card">
+  <div class="card-head"><h3>Highlights</h3><span class="small muted">Top 3 je Kategorie</span></div>
+  <div class="hl-grid">
+    {% for h in d.highlights %}
+    <div class="hl">
+      <h4 title="{{ h.info }}">{{ h.titel }}</h4>
+      <ol>{% for p in h.plaetze %}<li><span>{{ p.name }}</span><b>{{ p.wert }}</b></li>{% endfor %}</ol>
+    </div>
+    {% endfor %}
+  </div>
+  <details class="more">
+    <summary>Relativ: pro Spiel / pro Turnier (ab {{ d.meta.min_spiele_quote }} Spielen und {{ d.meta.min_turniere }} Turnieren)</summary>
+    <div class="hl-grid">
+      {% for h in d.highlights_relativ %}
+      <div class="hl">
+        <h4>{{ h.titel }}</h4>
+        <ol>{% for p in h.plaetze %}<li><span>{{ p.name }}</span><b>{{ p.wert }}</b></li>{% endfor %}</ol>
+      </div>
+      {% endfor %}
+    </div>
+  </details>
+</section>
+
+{% if d.fun_facts %}
+<section class="card">
+  <h3>Fun Facts</h3>
+  <div class="ff-grid">
+    {% for f in d.fun_facts %}
+    <div class="ff"><span class="ff-t">{{ f.titel }}</span><b class="ff-v">{{ f.wert }}</b><p>{{ f.text }}</p></div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<section class="card table-card">
+  <h3>Rangliste</h3>
+  <div class="table-wrap">
+  <table class="tbl leaderboard">
+    <thead><tr><th>#</th><th>Spieler</th><th class="r">Turn.</th><th class="r">🏆</th><th class="r hide-s">Podest</th><th class="r hide-s">Letzter</th><th class="r hide-s">Ø Pl.</th>
+      <th class="r">S–N</th><th class="r">Quote</th><th class="r hide-s">Tore</th><th class="r hide-s">Diff</th><th class="r hide-s">Zu null</th><th class="r hide-s">Serie</th>
+      <th class="hide-s">Bester Partner</th><th class="hide-s">Angstgegner</th></tr></thead>
+    <tbody>
+    {% for r in R %}
+      <tr class="{{ 'top3' if loop.index <= 3 }}">
+        <td class="rank">{{ r.rang }}</td>
+        <td><a href="{{ url_for('kicker.spieler', mid=r.mid, jahr=year) }}"><b>{{ r.name }}</b></a></td>
+        <td class="r">{{ r.turniere }}</td>
+        <td class="r">{{ r.turniersiege or '–' }}</td>
+        <td class="r hide-s">{{ r.podestplaetze }}</td>
+        <td class="r hide-s">{{ r.letzte_plaetze }}</td>
+        <td class="r hide-s">{{ r.durchschnittsplatz if r.durchschnittsplatz is not none else '–' }}</td>
+        <td class="r">{{ r.siege }}–{{ r.niederlagen }}</td>
+        <td class="r"><span class="pct {{ 'muted' if r.spiele < d.meta.min_spiele_quote }}">{{ r.siegquote }} %</span></td>
+        <td class="r hide-s">{{ r.tore }}:{{ r.gegentore }}</td>
+        <td class="r hide-s {{ 'pos' if r.tordifferenz > 0 else 'neg' if r.tordifferenz < 0 }}">{{ '%+d' % r.tordifferenz }}</td>
+        <td class="r hide-s">{{ r.zu_null_siege }}</td>
+        <td class="r hide-s">{{ r.laengste_siegesserie }}</td>
+        <td class="hide-s small">{% if r.bester_partner %}{{ r.bester_partner.name }} <span class="muted">{{ r.bester_partner.siege }}-{{ r.bester_partner.niederlagen }}</span>{% endif %}</td>
+        <td class="hide-s small">{% if r.angstgegner %}{{ r.angstgegner.name }} <span class="muted">{{ r.angstgegner.siege }}-{{ r.angstgegner.niederlagen }}</span>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="hint">Sortiert nach Siegen, dann Siegquote, dann Tordifferenz. Zu null = Sieg ohne Gegentor. Gäste und Platzhalter erscheinen nicht, ihre Spiele zählen aber für Mit- und Gegenspieler. Mehr Spalten in der Excel-Datei.</p>
+</section>
+
+<section class="card table-card">
+  <h3>Platzierungen</h3>
+  <div class="table-wrap">
+  <table class="tbl places">
+    <thead><tr><th>Spieler</th>{% for t in d.turniere %}<th class="r" title="{{ t.name }} · {{ t.datum | date_de }}">{{ t.monat[:3] }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for r in R %}
+      <tr><td><b>{{ r.name }}</b></td>
+      {% for t in d.turniere %}{% set v = r.pro_turnier.get(t.id) %}
+        <td class="r {% if v %}{{ 'pl-1' if v.platz == 1 else 'pl-pod' if v.platz <= 3 else 'pl-last' if v.platz == t.teilnehmer }}{% endif %}">{{ v.platz if v else '' }}</td>
+      {% endfor %}</tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<div class="grid-2">
+  <section class="card table-card">
+    <h3>Duos</h3>
+    <div class="table-wrap">
+    <table class="tbl">
+      <thead><tr><th>Duo</th><th class="r">Spiele</th><th class="r">S–N</th><th class="r">Quote</th></tr></thead>
+      <tbody>
+      {% for x in d.duos if x.spiele >= d.meta.min_spiele_duo %}
+        <tr><td>{{ x.spieler1 }} &amp; {{ x.spieler2 }}</td><td class="r">{{ x.spiele }}</td><td class="r">{{ x.siege }}–{{ x.niederlagen }}</td><td class="r">{{ x.siegquote }} %</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    <p class="hint">Ab {{ d.meta.min_spiele_duo }} gemeinsamen Spielen.</p>
+  </section>
+
+  <section class="card table-card">
+    <h3>Gegner-Matrix</h3>
+    {% set H = {} %}{% for x in d.head_to_head %}{% set _ = H.update({x.spieler ~ '|' ~ x.gegner: x}) %}{% endfor %}
+    <div class="table-wrap">
+    <table class="tbl matrix">
+      <thead><tr><th></th>{% for b in R %}<th class="r" title="{{ b.name }}">{{ b.name[:3] }}</th>{% endfor %}</tr></thead>
+      <tbody>
+      {% for a in R %}<tr><th>{{ a.name }}</th>
+        {% for b in R %}{% set x = H.get(a.name ~ '|' ~ b.name) %}
+        <td class="r {% if x %}{{ 'm-plus' if x.siege > x.niederlagen else 'm-minus' if x.siege < x.niederlagen }}{% endif %}" {% if x %}title="{{ a.name }} gegen {{ b.name }}: {{ x.siege }} Siege, {{ x.niederlagen }} Niederlagen"{% endif %}>{% if a.name == b.name %}—{% elif x %}{{ x.siege }}-{{ x.niederlagen }}{% endif %}</td>
+        {% endfor %}</tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    <p class="hint">Bilanz der Zeile gegen die Spalte (Siege-Niederlagen).</p>
+  </section>
+</div>
+{% endif %}
+{% endblock %}

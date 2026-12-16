@@ -258,6 +258,14 @@ CREATE TABLE IF NOT EXISTS player_aliases (          -- Spielername im Kickertoo
   ignore     INTEGER NOT NULL DEFAULT 0            -- 1 = Gast / nicht zuordnen
 );
 
+CREATE TABLE IF NOT EXISTS kt_names (                -- Zuordnung je Turnier (Spitznamen landen NICHT im Profil)
+  tournament_id INTEGER NOT NULL REFERENCES kt_tournaments(id) ON DELETE CASCADE,
+  name          TEXT NOT NULL,                   -- Name, wie er im Turnier stand (klein geschrieben)
+  member_id     INTEGER REFERENCES members(id) ON DELETE SET NULL,
+  kind          TEXT NOT NULL DEFAULT 'mitglied', -- mitglied | gast | platzhalter
+  PRIMARY KEY (tournament_id, name)
+);
+
 -- ---------- Benachrichtigungen ----------
 CREATE TABLE IF NOT EXISTS push_subs (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -414,6 +422,8 @@ def init_db(app):
     kt_cols = {r[1] for r in conn.execute("PRAGMA table_info(kt_tournaments)")}
     if "guest_token" not in kt_cols:
         conn.execute("ALTER TABLE kt_tournaments ADD COLUMN guest_token TEXT")   # Gast-Link für die TV-Ansicht
+    if "names_checked" not in kt_cols:   # Zeitpunkt, an dem die Spielernamen von Hand geprüft wurden
+        conn.execute("ALTER TABLE kt_tournaments ADD COLUMN names_checked TEXT")
     if "counts" not in kt_cols:
         # Wertung: NULL = automatisch (erster Modus des Abends), 1 = zählt immer, 0 = nur zum Spaß
         conn.execute("ALTER TABLE kt_tournaments ADD COLUMN counts INTEGER")

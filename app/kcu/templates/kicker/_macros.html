@@ -1,16 +1,16 @@
-{% macro team(names, res) -%}
+{% macro team(names, res, tid=None) -%}
 {%- if names == ['__FREILOS__'] %}<i class="bye">Freilos</i>
 {%- elif not names %}<i class="tbd">offen</i>
-{%- else %}{% for n in names %}{{ res.label(n) }}{{ ' & ' if not loop.last }}{% endfor %}{% endif -%}
+{%- else %}{% for n in names %}{% set lb = res.label(n, tid) %}{% if res.placeholder(n, tid) %}<i class="solo" title="Platzhalter „{{ n }}“ – Mitspieler hat allein gespielt">(allein)</i>{% elif lb != n %}<span title="im Turnier: {{ n }}">{{ lb }}</span>{% else %}{{ lb }}{% endif %}{{ ' & ' if not loop.last }}{% endfor %}{% endif -%}
 {%- endmacro %}
 
 {% macro match_row(m, res) -%}
 {% set w1 = m.score1 is not none and m.score1 > m.score2 %}
 {% set w2 = m.score1 is not none and m.score2 > m.score1 %}
 <div class="mrow">
-  <span class="mteam l {{ 'win' if w1 }}">{{ team(m.t1, res) }}</span>
+  <span class="mteam l {{ 'win' if w1 }}">{{ team(m.t1, res, m.tournament_id) }}</span>
   <span class="mscore">{% if m.score1 is not none %}{{ m.score1 }}<i>:</i>{{ m.score2 }}{% else %}–{% endif %}</span>
-  <span class="mteam r {{ 'win' if w2 }}">{{ team(m.t2, res) }}</span>
+  <span class="mteam r {{ 'win' if w2 }}">{{ team(m.t2, res, m.tournament_id) }}</span>
 </div>
 {%- endmacro %}
 
@@ -24,8 +24,8 @@
       {% set w1 = m.score1 is not none and m.score1 > m.score2 %}
       {% set w2 = m.score1 is not none and m.score2 > m.score1 %}
       <div class="bmatch st-{{ m.status }} {{ 'now' if m.id == current_id }}">
-        <div class="bside {{ 'win' if w1 or (m.status == 'freilos' and m.t2 == ['__FREILOS__']) }}"><span>{{ team(m.t1, res) }}</span><b>{{ m.score1 if m.score1 is not none }}</b></div>
-        <div class="bside {{ 'win' if w2 or (m.status == 'freilos' and m.t1 == ['__FREILOS__']) }}"><span>{{ team(m.t2, res) }}</span><b>{{ m.score2 if m.score2 is not none }}</b></div>
+        <div class="bside {{ 'win' if w1 or (m.status == 'freilos' and m.t2 == ['__FREILOS__']) }}"><span>{{ team(m.t1, res, m.tournament_id) }}</span><b>{{ m.score1 if m.score1 is not none }}</b></div>
+        <div class="bside {{ 'win' if w2 or (m.status == 'freilos' and m.t1 == ['__FREILOS__']) }}"><span>{{ team(m.t2, res, m.tournament_id) }}</span><b>{{ m.score2 if m.score2 is not none }}</b></div>
       </div>
     {% endfor %}
     </div>

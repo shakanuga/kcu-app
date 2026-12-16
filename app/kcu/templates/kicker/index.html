@@ -7,6 +7,7 @@
     <h1 class="page-title">Kicker-Statistik</h1>
   </div>
   <div class="actions">
+    <a class="btn" href="{{ url_for('kicker.jahr', year=year|int) if year else url_for('kicker.jahr') }}">📊 Jahresstatistik</a>
     {% if settings.kickertool_url %}<a class="btn" href="{{ settings.kickertool_url }}" target="_blank" rel="noopener">Kickertool öffnen ↗</a>{% endif %}
     {% if user.id or can('kicker_verwalten') %}<a class="btn btn-primary" href="{{ url_for('kicker.neu') }}">+ Turnier starten</a>{% endif %}
   </div>
@@ -92,7 +93,7 @@
       {% if by_shut and by_shut.p.kasten_losses %}<li><span>🍺 Meiste 10:0-Pleiten (Kasten!)</span><b>{{ by_shut.m.short }} · {{ by_shut.p.kasten_losses }}×</b></li>{% endif %}
       {% if by_gf %}<li><span>⚽ Torfabrik (Tore pro Spiel)</span><b>{{ by_gf.m.short }} · {{ by_gf.p.gf_avg }}</b></li>{% endif %}
       {% if by_ga %}<li><span>🧤 Die Mauer (Gegentore pro Spiel)</span><b>{{ by_ga.m.short }} · {{ by_ga.p.ga_avg }}</b></li>{% endif %}
-      {% if records.biggest %}{% set bm = records.biggest %}<li><span>💥 Höchster Sieg</span><b>{{ bm.score }} · {% for n in bm.win %}{{ res.label(n) }}{{ ' & ' if not loop.last }}{% endfor %} gegen {% for n in bm.lose %}{{ res.label(n) }}{{ ' & ' if not loop.last }}{% endfor %} <small class="muted">({{ bm.match.t_date | date_de }})</small></b></li>{% endif %}
+      {% if records.biggest %}{% set bm = records.biggest %}<li><span>💥 Höchster Sieg</span><b>{{ bm.score }} · {% for n in bm.win %}{{ res.label(n, bm.match.tournament_id) }}{{ ' & ' if not loop.last }}{% endfor %} gegen {% for n in bm.lose %}{{ res.label(n, bm.match.tournament_id) }}{{ ' & ' if not loop.last }}{% endfor %} <small class="muted">({{ bm.match.t_date | date_de }})</small></b></li>{% endif %}
     </ul>
   </section>
 

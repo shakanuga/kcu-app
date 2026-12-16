@@ -6,3 +6,4 @@ pillow-heif>=1.9.0
 markdown>=3.11.4
 tzdata
 pypdf>=7.3.1
+openpyxl>=3.1.5
