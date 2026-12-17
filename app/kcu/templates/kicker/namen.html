@@ -3,7 +3,8 @@
 {% block content %}
 <a class="back" href="{{ url_for('kicker.index') }}">← Kicker</a>
 <h1 class="page-title">Spielernamen zuordnen</h1>
-<p class="muted">Im Kickertool heißt ein Spieler mal „Toni“, mal „Tonito“. Hier legst du fest, welcher Name zu welchem Mitglied gehört. Die Statistik rechnet sofort neu – auch rückwirkend.</p>
+<p class="muted">Hier legst du <b>dauerhafte</b> Spitznamen fest („Toni“, „Tonito“) – die gelten in allen Turnieren und stehen im Profil.
+  Einmalige Joke-Namen besser im jeweiligen Turnier zuordnen: einfach auf den Turniernamen unter dem Namen klicken.</p>
 
 {% macro member_select(name, current='', with_delete=false) %}
 <select name="map__{{ name }}">
@@ -24,7 +25,8 @@
       <thead><tr><th>Name im Kickertool</th><th class="r">Spiele</th><th class="hide-s">zuletzt</th><th>gehört zu</th></tr></thead>
       <tbody>
       {% for u in unknown %}
-        <tr><td><b>{{ u.name }}</b></td><td class="r">{{ u.count }}</td><td class="hide-s muted">{{ u.last | date_de }}</td><td>{{ member_select(u.name) }}</td></tr>
+        <tr><td><b>{{ u.name }}</b><br><small class="muted">{% for t in u.turniere %}<a href="{{ url_for('kicker.turnier', tid=t.id) }}#namen">{{ t.name }}</a>{{ ', ' if not loop.last }}{% endfor %}</small></td>
+          <td class="r">{{ u.count }}</td><td class="hide-s muted">{{ u.last | date_de }}</td><td>{{ member_select(u.name) }}</td></tr>
       {% endfor %}
       </tbody>
     </table>

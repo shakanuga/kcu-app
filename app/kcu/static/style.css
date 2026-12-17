@@ -999,3 +999,16 @@ details.more summary { cursor: pointer; color: var(--muted); font-weight: 600; }
 .matrix tbody th { text-align: left; text-transform: none; letter-spacing: 0; font-size: .85rem; color: var(--text); }
 .matrix td.m-plus { background: rgba(76,195,138,.12); }
 .matrix td.m-minus { background: rgba(228,66,53,.12); }
+.detektiv { background: rgba(63,134,196,.10); border: 1px solid rgba(63,134,196,.35); border-radius: 12px; padding: 12px 14px; margin: 10px 0 14px; }
+.detektiv p { margin: 6px 0 0; }
+.names-tbl td.nm { min-width: 220px; }
+.nm-games summary { cursor: pointer; list-style: none; }
+.nm-games summary::-webkit-details-marker { display: none; }
+.nm-games summary::before { content: "▸ "; color: var(--muted); }
+.nm-games[open] summary::before { content: "▾ "; }
+.nm-games ul { margin: 6px 0 4px; padding-left: 14px; font-size: .85rem; list-style: none; }
+.names-tbl td.r { white-space: nowrap; }
+.nm-games li { padding: 1px 0; }
+.nm-games li.won { border-left: 3px solid var(--green); padding-left: 6px; margin-left: -9px; }
+.nm-games li.lost { border-left: 3px solid rgba(228,66,53,.6); padding-left: 6px; margin-left: -9px; }
+.nm-else { display: block; margin-top: 2px; }

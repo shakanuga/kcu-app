@@ -20,6 +20,16 @@
   </div>
   <p class="small muted">Die Zuordnung gilt nur für dieses Turnier – Spitznamen landen nicht im Profil.
     „Automatisch“ nimmt Rufname, Vorname oder die Spitznamen-Liste. <b>Platzhalter</b> = Fantasiename, weil ein Spieler fehlte: Wer mit ihm im Team stand, hat allein gespielt.</p>
+  {% if hints %}
+  <div class="detektiv">
+    <b>🔎 Spurensuche für die offenen Namen</b>
+    {% if hints.zusagen is not none %}
+      <p>Zusagen für „{{ hints.event.title }}“: {{ hints.zusagen | join(', ') or 'keine' }}{% if hints.absagen %} · <span class="muted">abgesagt: {{ hints.absagen | join(', ') }}</span>{% endif %}</p>
+    {% endif %}
+    <p>{{ t.date[:4] }} mitgespielt, aber hier noch nicht vergeben: <b>{{ hints.frei | join(', ') or '–' }}</b></p>
+    <p class="small muted">Klapp einen Namen auf, um seine Spiele zu sehen: Wer mit wem gegen wen gespielt hat, schließt oft Leute aus – niemand spielt gegen sich selbst, und jeder steht pro Turnier nur unter einem Namen.</p>
+  </div>
+  {% endif %}
   <form method="post" class="form">
     <input type="hidden" name="csrf" value="{{ csrf_token }}">
     <input type="hidden" name="zuordnung" value="1">
@@ -30,7 +40,14 @@
       {% for r in names %}
       <tr class="{{ 'row-warn' if r.double or r.kind == 'unbekannt' }}">
         <td class="r">{{ r.place or '–' }}</td>
-        <td><b>{{ r.name }}</b>{% if r.double %}<br><small class="red">⚠ gleiche Person wie ein anderer Name hier</small>{% endif %}</td>
+        <td class="nm">
+          <details class="nm-games" {{ 'open' if r.kind == 'unbekannt' }}>
+            <summary><b>{{ r.name }}</b> <small class="muted">Spiele</small></summary>
+            <ul>{% for g in r.spiele %}<li class="{{ 'won' if g.gf > g.ga else 'lost' }}"><span class="muted">{{ g.runde }}</span> mit <b>{{ g.mit }}</b> gegen {{ g.gegen }} <b>{{ g.gf }}:{{ g.ga }}</b></li>{% endfor %}</ul>
+          </details>
+          {% if r.anderswo %}<small class="muted nm-else">auch in: {% for o in r.anderswo %}<a href="{{ url_for('kicker.turnier', tid=o.id) }}#namen">{{ o.name }}</a> → {{ o.wer }}{{ ', ' if not loop.last }}{% endfor %}</small>{% endif %}
+          {% if r.double %}<small class="red">⚠ gleiche Person wie ein anderer Name hier</small>{% endif %}
+        </td>
         <td class="r">{{ r.wins }}–{{ r.losses }}</td>
         <td class="r hide-s">{{ r.gf }}:{{ r.ga }}</td>
         <td class="hide-s small muted">{{ r.mates }}</td>

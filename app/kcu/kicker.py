@@ -206,10 +206,11 @@ def turnier(tid):
                          "WHEN 'ehren' THEN 1 ELSE 2 END, sort, name").fetchall() if names is not None else []
     nxt = db.execute("SELECT id, name FROM kt_tournaments WHERE discipline='kicker' AND names_checked IS NULL AND id<>? "
                      "ORDER BY date, id LIMIT 1", (tid,)).fetchone() if names is not None else None
+    hints = _name_hints(db, t, names, res) if names is not None else None
     return render_template("kicker/turnier.html", t=t, rounds=sorted(rounds.items(), key=order),
                            standings=st, res=res, n=len(matches), bracket=bracket, bye=kmodes.BYE,
                            wertung=kstats.counting_info(db).get(tid, (False, "auto")),
-                           names=names, members=members, next_unchecked=nxt)
+                           names=names, members=members, next_unchecked=nxt, hints=hints)
 
 
 NAME_KINDS = ("gast", "platzhalter")
@@ -226,10 +227,17 @@ def _name_rows(db, tid, matches, standings, res):
                        "mates": defaultdict(int)}
         return rows[k]
 
+    def lbl(x):
+        return "(allein)" if res.placeholder(x, tid) else res.label(x, tid)
+
     for m in matches:
         for side, other, gf, ga in ((m["t1"], m["t2"], m["score1"], m["score2"]), (m["t2"], m["t1"], m["score2"], m["score1"])):
             for n in side:
                 r = row(n)
+                r.setdefault("spiele", []).append({
+                    "runde": (lambda x: f"R{x}" if str(x).isdigit() else x)(m.get("round_label") or m.get("round_no") or ""),
+                    "mit": " & ".join(lbl(x) for x in side if x != n) or "allein",
+                    "gegen": " & ".join(lbl(x) for x in other), "gf": gf, "ga": ga})
                 r["games"] += 1
                 r["gf"] += gf
                 r["ga"] += ga
@@ -253,6 +261,21 @@ def _name_rows(db, tid, matches, standings, res):
         r["mates"] = ", ".join(res.label(x, tid) if not res.placeholder(x, tid) else "(allein)"
                                for x, _ in sorted(r["mates"].items(), key=lambda kv: -kv[1])[:4])
         out.append(r)
+    # Spurensuche für unklare Namen: derselbe Name in anderen Turnieren
+    keys = set(rows)
+    seen = defaultdict(dict)   # key -> {turnier_id: (name, datum, zuordnung)}
+    for x in db.execute("SELECT m.tournament_id, m.team1, m.team2, t.name, t.date FROM kt_matches m "
+                        "JOIN kt_tournaments t ON t.id=m.tournament_id WHERE m.tournament_id<>? AND t.discipline='kicker'",
+                        (tid,)):
+        for n in json.loads(x["team1"]) + json.loads(x["team2"]):
+            k = kstats.Resolver._key(n)
+            if k in keys and x["tournament_id"] not in seen[k]:
+                mid2, kind2, _ = res.lookup(n, x["tournament_id"])
+                seen[k][x["tournament_id"]] = {"id": x["tournament_id"], "name": x["name"], "date": x["date"],
+                                               "wer": res.label(n, x["tournament_id"]) if mid2 else
+                                               {"gast": "Gast", "platzhalter": "Platzhalter"}.get(kind2, "offen")}
+    for k, r in rows.items():
+        r["anderswo"] = sorted(seen[k].values(), key=lambda v: v["date"])
     # Zwei Namen im selben Turnier -> dasselbe Mitglied: kann nicht stimmen
     by_mid = defaultdict(list)
     for r in out:
@@ -262,6 +285,32 @@ def _name_rows(db, tid, matches, standings, res):
         r["double"] = r["mid"] and len(by_mid[r["mid"]]) > 1
     out.sort(key=lambda r: (r["place"] is None, r["place"] or 0, r["name"].lower()))
     return out
+
+
+def _name_hints(db, t, names, res):
+    """Ausschlussverfahren: Wer ist in diesem Turnier noch nicht vergeben – und wer hatte für den Abend zugesagt?"""
+    if not any(r["kind"] == "unbekannt" for r in names):
+        return None
+    taken = {r["mid"] for r in names if r["mid"]}
+    # Wer im selben Jahr irgendwo mitgespielt hat (zugeordnet), aber hier noch fehlt
+    played = defaultdict(int)
+    for x in db.execute("SELECT m.tournament_id, m.team1, m.team2 FROM kt_matches m JOIN kt_tournaments k "
+                        "ON k.id=m.tournament_id WHERE k.discipline='kicker' AND substr(k.date,1,4)=?", (t["date"][:4],)):
+        for n in set(json.loads(x["team1"]) + json.loads(x["team2"])):
+            mid = res.member_id(n, x["tournament_id"])
+            if mid:
+                played[mid] += 1
+    frei = [res.members[m]["short"] or res.members[m]["name"] for m in sorted(played, key=lambda m: -played[m])
+            if m not in taken]
+    zusagen = absagen = None
+    ev = db.execute("SELECT id, title FROM events WHERE date=? ORDER BY id LIMIT 1", (t["date"],)).fetchone()
+    if ev:
+        rs = db.execute("SELECT r.member_id, r.status FROM event_rsvp r WHERE r.event_id=?", (ev["id"],)).fetchall()
+        lab = lambda m: res.members[m]["short"] or res.members[m]["name"]  # noqa: E731
+        zusagen = [lab(x["member_id"]) + ("" if x["member_id"] not in taken else " ✓")
+                   for x in rs if x["status"] == "ja" and x["member_id"] in res.members]
+        absagen = [lab(x["member_id"]) for x in rs if x["status"] == "nein" and x["member_id"] in res.members]
+    return {"frei": frei, "event": ev, "zusagen": zusagen, "absagen": absagen}
 
 
 def _save_names(db, tid, form):
@@ -409,13 +458,17 @@ def _ensure_standings(db, tid):
 def _unknown_names(db, res):
     counts = defaultdict(int)
     last = {}
-    for r in db.execute("SELECT m.tournament_id, m.team1, m.team2, t.date FROM kt_matches m "
+    where = defaultdict(dict)
+    for r in db.execute("SELECT m.tournament_id, m.team1, m.team2, t.date, t.name FROM kt_matches m "
                         "JOIN kt_tournaments t ON t.id=m.tournament_id WHERE t.discipline='kicker'"):
         for n in json.loads(r["team1"]) + json.loads(r["team2"]):
             if not res.known(n, r["tournament_id"]):
                 counts[n] += 1
                 last[n] = max(last.get(n, ""), r["date"])
-    return sorted(({"name": n, "count": c, "last": last[n]} for n, c in counts.items()), key=lambda x: -x["count"])
+                where[n][r["tournament_id"]] = (r["date"], r["name"])
+    return sorted(({"name": n, "count": c, "last": last[n],
+                    "turniere": [{"id": k, "date": v[0], "name": v[1]} for k, v in sorted(where[n].items(), key=lambda kv: kv[1])]}
+                   for n, c in counts.items()), key=lambda x: (x["last"], x["count"]), reverse=True)
 
 
 # --- Vorschläge (Zuordnungen je Turnier + Termine) aus einer JSON-Datei --------------------------
