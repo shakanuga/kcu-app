@@ -2056,6 +2056,9 @@ def rueckblicke():
         if "strafen" in request.form:
             set_setting("rueckblick_strafen", "1" if request.form.get("strafen") == "1" else "0")
             flash("Gespeichert.", "ok")
+        if request.form.get("folie_sek"):
+            set_setting("rueckblick_folie_sek", str(max(3, min(30, request.form.get("folie_sek", type=float) or 7))))
+            flash("Gespeichert.", "ok")
         my = request.form.get("musik_jahr", type=int)
         if my:
             up = request.files.get("musik")
@@ -2096,7 +2099,8 @@ def rueckblicke():
     members = db.execute("SELECT id, name, short FROM members WHERE status IN ('aktiv','ehren') ORDER BY sort, name").fetchall() \
         if auth.can("admin") else []
     return render_template("rueckblicke.html", rows=rows, members=members, me=mid,
-                           show_pen=logic.wrapped_show_strafen(), today=date.today())
+                           show_pen=logic.wrapped_show_strafen(), today=date.today(),
+                           folie_sek=get_settings().get("rueckblick_folie_sek") or "7")
 
 
 @bp.route("/rueckblick")
@@ -2116,7 +2120,9 @@ def rueckblick(year=None):
         return redirect(url_for("main.start"))
     musik = url_for("main.rueckblick_musik", year=year) if _musik_file(year) else None
     start = int(get_settings().get(f"rueckblick_musik_start_{year}") or 0)
-    return render_template("rueckblick.html", d=_wrapped_data(year, mid), preview=preview, musik=musik, musik_start=start)
+    sek = float(get_settings().get("rueckblick_folie_sek") or 7)
+    return render_template("rueckblick.html", d=_wrapped_data(year, mid), preview=preview, musik=musik, musik_start=start,
+                           folie_sek=sek)
 
 
 # =============================================================================

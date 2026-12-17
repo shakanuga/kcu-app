@@ -69,7 +69,14 @@
   <h4 class="mt">🎵 Musik je Jahr</h4>
   <p class="small muted">Eine MP3 pro Jahr – läuft in Dauerschleife, sobald man die erste Folie antippt, mit Stumm-Knopf.
     Hochladen hier oder die Datei direkt auf dem Server ablegen: <code>appdata/kcu/data/rueckblick-musik/2026.mp3</code>.
-    Ideal: 1–3 Minuten, 128–192 kbit/s, unter 10 MB. „Start ab“ springt z. B. direkt zum Refrain.</p>
+    Ideal: 1–3 Minuten, 128–192 kbit/s, unter 10 MB. „Start ab“ springt direkt zum Refrain: Song im Player abspielen, an der Stelle anhalten, „⏱ Ab hier“, Speichern.
+    Der Rückblick läuft wie eine Story von selbst mit; am Ende wird die Musik leiser.</p>
+  <form method="post" class="inline-form">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}">
+    <label class="small">Sekunden pro Folie <input type="number" name="folie_sek" value="{{ folie_sek }}" min="3" max="30" step="0.5" style="width:70px"></label>
+    <button class="btn btn-small">Speichern</button>
+    <span class="small muted">Gesamtdauer ≈ Anzahl Folien (9–11) × Sekunden, bei 7 s also gut 1 Minute</span>
+  </form>
   <div class="table-wrap">
   <table class="tbl">
     <thead><tr><th>Jahr</th><th>Song</th><th>Hochladen / ändern</th></tr></thead>
@@ -78,12 +85,13 @@
       <tr>
         <td><b>{{ r.year }}</b></td>
         <td>{% if r.musik %}{{ r.musik }} <span class="muted small">({{ r.musik_mb }} MB)</span><br>
-          <audio controls preload="none" src="{{ url_for('main.rueckblick_musik', year=r.year) }}" style="max-width:220px"></audio>{% else %}<span class="muted">–</span>{% endif %}</td>
+          <audio controls preload="metadata" src="{{ url_for('main.rueckblick_musik', year=r.year) }}" style="max-width:220px" id="pl-{{ r.year }}"></audio>{% else %}<span class="muted">–</span>{% endif %}</td>
         <td>
           <form method="post" enctype="multipart/form-data" class="inline-form">
             <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="musik_jahr" value="{{ r.year }}">
             <input type="file" name="musik" accept=".mp3,.m4a,.ogg,audio/*">
-            <label class="small">Start ab <input type="number" name="musik_start" value="{{ r.musik_start }}" min="0" style="width:70px"> s</label>
+            <label class="small">Start ab <input type="number" name="musik_start" value="{{ r.musik_start }}" min="0" style="width:70px" id="st-{{ r.year }}"> s</label>
+            {% if r.musik %}<button type="button" class="btn btn-small" onclick="var a=document.getElementById('pl-{{ r.year }}');document.getElementById('st-{{ r.year }}').value=Math.floor(a.currentTime)">⏱ Ab hier</button>{% endif %}
             <button class="btn btn-small">Speichern</button>
             {% if r.musik %}<button class="btn btn-small" name="musik_loeschen" value="1">Entfernen</button>{% endif %}
           </form>

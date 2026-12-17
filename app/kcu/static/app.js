@@ -293,55 +293,96 @@
     if (!dismissed) prompt.hidden = false;
   }
 
-  // Jahresrückblick: Folien per Tippen/Wischen
+  // Jahresrückblick: läuft wie eine Story von selbst mit (Tippen rechts = weiter, links = zurück, gedrückt halten = Pause)
   const wr = document.querySelector('[data-wrapped]');
   if (wr) {
     const slides = [...wr.querySelectorAll('.wr-slide')];
     const bar = document.querySelector('[data-wr-progress]');
-    bar.innerHTML = slides.map(() => '<i></i>').join('');
+    bar.innerHTML = slides.map(() => '<i><b></b></i>').join('');
     const dots = [...bar.children];
-    const cur = () => Math.round(wr.scrollLeft / wr.clientWidth);
-    const go = i => wr.scrollTo({ left: Math.max(0, Math.min(slides.length - 1, i)) * wr.clientWidth, behavior: 'smooth' });
-    const mark = () => { const c = cur(); dots.forEach((d, i) => d.classList.toggle('on', i <= c)); };
-    wr.addEventListener('scroll', () => requestAnimationFrame(mark));
-    wr.addEventListener('click', e => {
-      if (e.target.closest('a,button')) return;
-      go(cur() + (e.clientX < window.innerWidth * 0.3 ? -1 : 1));
-    });
-    document.addEventListener('keydown', e => { if (e.key === 'ArrowRight' || e.key === ' ') go(cur() + 1); if (e.key === 'ArrowLeft') go(cur() - 1); });
-    mark();
-
-    // Musik: startet beim ersten Tippen/Wischen (Browser erlauben keinen Autostart mit Ton), Stumm-Knopf merkt sich die Wahl
+    const secs = Math.max(3, parseFloat(wr.dataset.secs || '7'));
     const audio = document.querySelector('[data-wr-audio]');
     const mute = document.querySelector('[data-wr-mute]');
+    let idx = 0, playing = false, paused = false, elapsed = 0, last = 0, holdTimer = null, held = false;
+    let muted = false, musicOn = false;
+    try { muted = localStorage.getItem('kcu-wr-mute') === '1'; } catch (e) { /* egal */ }
+
+    const cur = () => Math.round(wr.scrollLeft / wr.clientWidth);
+    const paint = () => dots.forEach((d, i) => {
+      d.classList.toggle('on', i < idx);
+      d.firstChild.style.width = i < idx ? '100%' : i === idx ? Math.min(100, 100 * elapsed / (secs * 1000)) + '%' : '0';
+    });
+    const go = i => {
+      idx = Math.max(0, Math.min(slides.length - 1, i));
+      elapsed = 0;
+      wr.scrollTo({ left: idx * wr.clientWidth, behavior: 'smooth' });
+      paint();
+      if (idx === slides.length - 1) fadeTo(0.25, 4000);
+    };
+    // Lautstärke sanft ändern
+    let fadeRaf = null;
+    const fadeTo = (vol, ms) => {
+      if (!audio) return;
+      cancelAnimationFrame(fadeRaf);
+      const v0 = audio.volume, t0 = performance.now();
+      const step = now => { const k = Math.min(1, (now - t0) / ms); audio.volume = v0 + (vol - v0) * k; if (k < 1) fadeRaf = requestAnimationFrame(step); };
+      fadeRaf = requestAnimationFrame(step);
+    };
+    const startMusic = () => {
+      if (!audio || muted || musicOn) return;
+      musicOn = true;
+      const st = parseFloat(audio.dataset.start || '0');
+      if (st > 0 && audio.currentTime < st) { try { audio.currentTime = st; } catch (e) { /* noch nicht geladen */ } }
+      audio.volume = 0;
+      audio.play().then(() => fadeTo(0.8, 2000)).catch(() => { musicOn = false; });
+    };
+    const tick = now => {
+      if (playing && !paused && !document.hidden) {
+        elapsed += now - last;
+        if (elapsed >= secs * 1000 && idx < slides.length - 1) go(idx + 1);
+        paint();
+      }
+      last = now;
+      requestAnimationFrame(tick);
+    };
+    const begin = () => { if (!playing) { playing = true; last = performance.now(); requestAnimationFrame(tick); } startMusic(); };
+
+    wr.addEventListener('pointerdown', e => {
+      if (e.target.closest('a,button')) return;
+      held = false;
+      holdTimer = setTimeout(() => { held = true; paused = true; if (audio && musicOn) fadeTo(0.3, 300); }, 350);
+    });
+    const release = () => { clearTimeout(holdTimer); if (held) { paused = false; if (audio && musicOn) fadeTo(idx === slides.length - 1 ? 0.25 : 0.8, 400); } };
+    wr.addEventListener('pointerup', release);
+    wr.addEventListener('pointercancel', release);
+    wr.addEventListener('click', e => {
+      if (e.target.closest('a,button')) return;
+      if (held) { held = false; return; }
+      if (!playing) { begin(); go(1); return; }
+      go(idx + (e.clientX < window.innerWidth * 0.3 ? -1 : 1));
+    });
+    // Wischen: Position übernehmen, Timer neu starten
+    let scrollT = null;
+    wr.addEventListener('scroll', () => {
+      clearTimeout(scrollT);
+      scrollT = setTimeout(() => { const c = cur(); if (c !== idx) { idx = c; elapsed = 0; paint(); begin(); if (idx === slides.length - 1) fadeTo(0.25, 4000); } }, 120);
+    }, { passive: true });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); begin(); go(idx + 1); }
+      if (e.key === 'ArrowLeft') go(idx - 1);
+    });
     if (audio && mute) {
-      let muted = false, started = false;
-      try { muted = localStorage.getItem('kcu-wr-mute') === '1'; } catch (e) { /* egal */ }
-      const target = 0.8;
-      const paint = () => { mute.textContent = muted ? '🔇' : '🔊'; mute.classList.toggle('off', muted); };
-      const fadeIn = () => {
-        audio.volume = 0;
-        const t0 = performance.now();
-        const step = now => { audio.volume = Math.min(target, target * (now - t0) / 2500); if (audio.volume < target && !audio.paused) requestAnimationFrame(step); };
-        requestAnimationFrame(step);
-      };
-      const start = () => {
-        if (started || muted) return;
-        started = true;
-        const s = parseInt(audio.dataset.start || '0', 10);
-        if (s > 0) { try { audio.currentTime = s; } catch (e) { /* noch nicht geladen */ } }
-        audio.play().then(fadeIn).catch(() => { started = false; });
-      };
-      ['click', 'touchstart', 'keydown', 'scroll'].forEach(ev => (ev === 'scroll' ? wr : document).addEventListener(ev, start, { passive: true }));
+      const paintMute = () => { mute.textContent = muted ? '🔇' : '🔊'; mute.classList.toggle('off', muted); };
       mute.addEventListener('click', e => {
         e.stopPropagation();
         muted = !muted;
         try { localStorage.setItem('kcu-wr-mute', muted ? '1' : '0'); } catch (err) { /* egal */ }
-        if (muted) audio.pause(); else { started = false; start(); }
-        paint();
+        if (muted) { audio.pause(); musicOn = false; } else { begin(); }
+        paintMute();
       });
-      paint();
+      paintMute();
     }
+    paint();
   }
 
   // Kopieren-Knöpfe

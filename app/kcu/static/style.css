@@ -814,9 +814,11 @@ a.me:hover .me-name { color: var(--blue-light); }
 .wr-list span { font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; color: rgba(255,255,255,.75); }
 .wr-tap { margin-top: 30px !important; font-size: .9rem !important; opacity: .7; animation: wrpulse 1.8s infinite; }
 @keyframes wrpulse { 50% { opacity: .3; } }
-.wr-progress { position: fixed; top: 12px; left: 14px; right: 54px; display: flex; gap: 4px; z-index: 5; }
+.wr-progress { position: fixed; top: 12px; left: 14px; right: 96px; display: flex; gap: 4px; z-index: 5; }
 .wr-progress i { flex: 1; height: 3px; border-radius: 2px; background: rgba(255,255,255,.3); }
 .wr-progress i.on { background: #fff; }
+.wr-progress i { overflow: hidden; }
+.wr-progress i b { display: block; height: 100%; width: 0; background: #fff; }
 .wr-close { position: fixed; top: 4px; right: 12px; z-index: 6; color: #fff; font-size: 1.4rem; padding: 4px 8px; }
 .wr-preview { position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,.6); color: #fff; padding: 4px 12px; border-radius: 999px; font-size: .8rem; }
 .leaderboard tr:nth-child(1) .rank::after { content: none; }

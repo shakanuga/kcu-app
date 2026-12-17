@@ -18,14 +18,15 @@
 <audio data-wr-audio src="{{ musik }}" data-start="{{ musik_start }}" loop preload="auto"></audio>
 <button class="wr-mute" data-wr-mute type="button" aria-label="Musik an/aus">🔊</button>
 {% endif %}
-<main class="wr" data-wrapped>
+<main class="wr" data-wrapped data-secs="{{ folie_sek }}">
 
   <section class="wr-slide s-red">
     <img class="wr-logo" src="{{ url_for('static', filename='img/logo.png') }}" alt="">
     <p class="wr-kicker">Kicker Club United</p>
     <h1 class="wr-huge">{{ d.year }}</h1>
     <p class="wr-big">Dein Jahr im KCU, {{ me.short or me.name }}{% if me.number %} <span class="wr-num">#{{ me.number }}</span>{% endif %}.</p>
-    <p class="wr-tap">Tippen oder wischen →</p>
+    <p class="wr-tap">Tippen zum Starten{{ " – mit Musik 🎵" if musik }}</p>
+    <p class="wr-small">Läuft von selbst · rechts tippen = weiter, links = zurück, gedrückt halten = Pause</p>
   </section>
 
   <section class="wr-slide s-blue">
