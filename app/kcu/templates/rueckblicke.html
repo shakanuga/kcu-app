@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Meine Rückblicke{% endblock %}
+{% block content %}
+<h1 class="page-title">Meine Rückblicke</h1>
+<p class="muted">Dein KCU-Jahr zum Durchwischen – für jedes Jahr, in dem du dabei warst. Der Rückblick fürs laufende Jahr kommt eine Woche nach der Dezember-Sitzung.</p>
+
+<div class="rb-years">
+{% for r in rows if r.row or r.year == today.year %}
+  {% set x = r.row %}
+  <div class="card rb-year">
+    <div class="card-head">
+      <h3>{{ r.year }}</h3>
+      {% if r.st.available %}<span class="tag">verfügbar</span>{% elif r.st.release %}<span class="tag">ab {{ r.st.release.isoformat() | date_de }}</span>{% else %}<span class="tag">noch nicht freigegeben</span>{% endif %}
+    </div>
+    {% if x %}
+      <ul class="rb-facts">
+        <li><b>{{ x.rang }}.</b><span>von {{ r.n }}</span></li>
+        <li><b>{{ x.siege }}–{{ x.niederlagen }}</b><span>{{ x.siegquote }} %</span></li>
+        <li><b>{{ x.turniere }}</b><span>Turniere</span></li>
+        <li><b>{{ x.turniersiege }}</b><span>🏆 Siege</span></li>
+      </ul>
+    {% else %}
+      <p class="muted small">Noch keine Kicker-Spiele in der Wertung.</p>
+    {% endif %}
+    <div class="actions">
+      {% if r.st.available and me %}<a class="btn btn-primary btn-small" href="{{ url_for('main.rueckblick', year=r.year) }}">🎆 Ansehen</a>{% endif %}
+      <a class="btn btn-small" href="{{ url_for('kicker.jahr', year=r.year) }}">📊 Jahresstatistik</a>
+    </div>
+  </div>
+{% endfor %}
+</div>
+
+{% if can('admin') %}
+<section class="card">
+  <h3>Freigabe (Admin)</h3>
+  <p class="small muted">Automatisch heißt: ab 2027 eine Woche nach der Dezember-Sitzung (2. Samstag + 7 Tage), vergangene Jahre immer.
+    Vorher bekommen Admins nach der Dezember-Sitzung einen Push – mit Hinweis, falls noch kein Turnier ab der Sitzung eingetragen ist.
+    Beim Freigeben geht ein Push an alle.</p>
+  <div class="table-wrap">
+  <table class="tbl">
+    <thead><tr><th>Jahr</th><th>Status</th><th>Freigabe</th><th>Vorschau</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td><b>{{ r.year }}</b></td>
+        <td>{{ 'verfügbar' if r.st.available else 'gesperrt' }}</td>
+        <td>
+          <form method="post" class="inline-form">
+            <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="jahr" value="{{ r.year }}">
+            <select name="modus" onchange="this.form.submit()">
+              <option value="auto" {{ 'selected' if r.st.mode == 'auto' }}>automatisch</option>
+              <option value="frei" {{ 'selected' if r.st.mode == 'frei' }}>freigegeben</option>
+              <option value="gesperrt" {{ 'selected' if r.st.mode == 'gesperrt' }}>gesperrt</option>
+            </select>
+          </form>
+        </td>
+        <td>
+          <form method="get" action="{{ url_for('main.rueckblick', year=r.year) }}" class="inline-form">
+            <input type="hidden" name="vorschau" value="1">
+            <select name="mitglied">{% for m in members %}<option value="{{ m.id }}" {{ 'selected' if m.id == me }}>{{ m.short or m.name }}</option>{% endfor %}</select>
+            <button class="btn btn-small">Ansehen</button>
+          </form>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <form method="post" class="inline-form mt">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}">
+    <label class="check"><input type="hidden" name="strafen" value="0"><input type="checkbox" name="strafen" value="1" {{ 'checked' if show_pen }} onchange="this.form.submit()"> Strafen im Rückblick und in der Jahresstatistik zeigen</label>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

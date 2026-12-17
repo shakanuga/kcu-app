@@ -72,6 +72,7 @@
         <li><span>Form</span><b><span class="formdots big">{% for f in k.form %}<i class="f-{{ f }}"></i>{% endfor %}</span></b></li>
       </ul>
       {% else %}<p class="muted">Noch keine Spiele in der Statistik.</p>{% endif %}
+      {% if own %}<p><a class="btn btn-small" href="{{ url_for('main.rueckblicke') }}">🎆 Meine Jahresrückblicke</a></p>{% endif %}
     </section>
   </div>
 

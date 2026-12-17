@@ -45,7 +45,7 @@ wie eine App auf den Startbildschirm legen.
 | **Vorstand** | private Notizen und Abstimmungen – nur mit der Rolle „Vorstand“, auch Admins sehen sie sonst nicht |
 | **Projekte** | geheime Planungskassen (z. B. Mannschaftsfahrt), erst nach Freigabe für alle sichtbar |
 | **Archiv** | Galerie (Ordner auf dem Server, Lightbox), Merch-Museum, Protokolle (Markdown, Import aus PDF), Satzung (PDF) |
-| **Jahresrückblick** | an Silvester für jedes Mitglied – im Stil von „Spotify Wrapped“: Sitzungen, Strafen, Sterne, Traumpartner, Titel des Jahres |
+| **Jahresrückblick** | für jedes Mitglied im Stil von „Spotify Wrapped“: Sitzungen, Sterne, Traumpartner, eigene Saison mit Platzierungen, Highlights und Fun Facts aus der Jahresstatistik, Titel des Jahres; Strafen optional. Freigabe automatisch eine Woche nach der Dezember-Sitzung (vorher Push an Admins) oder von Hand; „Meine Rückblicke“ zeigt alle Jahre |
 
 ### Strafen & Kasse
 | Bereich | Was es kann |

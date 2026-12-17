@@ -38,6 +38,7 @@
     {% endif %}
   </section>
 
+  {% if d.show_pen %}
   <section class="wr-slide s-dark">
     <p class="wr-kicker">Die Strafenkasse</p>
     {% if d.pen_count %}
@@ -52,6 +53,7 @@
     {% endif %}
     <p class="wr-small">Der ganze Verein: {{ d.pen_total | euro }}{% if d.pen_king %} · Strafenkönig: <b>{{ d.pen_king.short or d.pen_king.name }}</b>{% endif %}</p>
   </section>
+  {% endif %}
 
   {% if k %}
   <section class="wr-slide s-red">
@@ -78,6 +80,39 @@
     {% if k.best_streak >= 3 %}<p class="wr-rank">🔥 Beste Serie: {{ k.best_streak }} Siege am Stück</p>{% endif %}
     {% if not k.best_partner and not k.nemesis %}<p class="wr-big">Für Duos & Duelle hast du dieses Jahr zu wenig gespielt. Nächstes Jahr öfter an den Tisch!</p>{% endif %}
   </section>
+  {% endif %}
+
+  {% if d.j %}{% set j = d.j %}{% set r = j.row %}
+  <section class="wr-slide s-dark">
+    <p class="wr-kicker">Deine Saison</p>
+    <h2 class="wr-huge">{{ r.rang }}.</h2>
+    <p class="wr-big">von {{ j.n }} in der Jahresrangliste.</p>
+    <p>{{ r.turniere }} von {{ j.meta.turniere }} Turnieren · {{ r.podestplaetze }}× Podest{% if r.durchschnittsplatz %} · Ø Platz {{ r.durchschnittsplatz }}{% endif %}</p>
+    <div class="wr-places">
+      {% for t in j.turniere %}{% set v = r.pro_turnier.get(t.id) %}
+        <span class="{{ 'p1' if v and v.platz == 1 }}">{{ t.monat[:3] }}<b>{{ v.platz if v else '–' }}</b></span>
+      {% endfor %}
+    </div>
+    {% if r.lieblingsgegner %}<p class="wr-rank">Lieblingsopfer: <b>{{ r.lieblingsgegner.name }}</b> ({{ r.lieblingsgegner.siege }}-{{ r.lieblingsgegner.niederlagen }})</p>{% endif %}
+  </section>
+
+  {% if j.highlights %}
+  <section class="wr-slide s-red">
+    <p class="wr-kicker">Du in den Highlights</p>
+    <h2 class="wr-huge">{{ j.highlights | length }}×</h2>
+    <p class="wr-big">auf dem Treppchen der Jahresstatistik.</p>
+    <ul class="wr-hl">
+      {% for h in j.highlights %}<li><span>{{ h.medal }}</span><span>{{ h.titel }}</span><b>{{ h.wert }}</b></li>{% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  {% if j.fun %}
+  <section class="wr-slide s-blue">
+    <p class="wr-kicker">Fun Facts über dich</p>
+    <div class="wr-ff">{% for f in j.fun %}<p><b>{{ f.titel }}</b> · {{ f.text }}</p>{% endfor %}</div>
+  </section>
+  {% endif %}
   {% else %}
   <section class="wr-slide s-red">
     <p class="wr-kicker">Am Kicker</p>
@@ -104,7 +139,7 @@
       <li><b>{{ d.n_sessions }}</b><span>Sitzungen</span></li>
       <li><b>{{ d.k_matches }}</b><span>Kicker-Spiele</span></li>
       <li><b>{{ d.k_goals }}</b><span>Tore</span></li>
-      <li><b>{{ d.pen_total | euro }}</b><span>Strafen</span></li>
+      {% if d.show_pen %}<li><b>{{ d.pen_total | euro }}</b><span>Strafen</span></li>{% else %}<li><b>{{ d.j.meta.turniere if d.j else '–' }}</b><span>Turniere</span></li>{% endif %}
     </ul>
     {% if d.k_mvp %}<p class="wr-big">MVP am Tisch: <b>{{ d.k_mvp.short or d.k_mvp.name }}</b> mit ★ {{ d.k_mvp_stars }}</p>{% endif %}
     <p class="wr-big">Auf ein neues Jahr. Zusammenhalt. Stärke. Mut. Und Bier. 🍻</p>

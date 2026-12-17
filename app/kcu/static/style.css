@@ -1013,3 +1013,21 @@ details.more summary { cursor: pointer; color: var(--muted); font-weight: 600; }
 .nm-games li.lost { border-left: 3px solid rgba(228,66,53,.6); padding-left: 6px; margin-left: -9px; }
 .nm-else { display: block; margin-top: 2px; }
 .names-tbl .guest-in { display: block; margin-top: 4px; font-size: .85rem; padding: 6px 8px; min-width: 160px; }
+
+/* Meine Rückblicke */
+.rb-years { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); margin-bottom: 14px; }
+.rb-year .card-head h3 { font-family: var(--display); font-size: 2rem; letter-spacing: .03em; }
+.rb-facts { list-style: none; margin: 6px 0 10px; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; text-align: center; }
+.rb-facts b { display: block; font-family: var(--display); font-size: 1.4rem; }
+.rb-facts span { font-size: .75rem; color: var(--muted); }
+.inline-form { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+/* Rückblick-Folien aus der Jahresstatistik */
+.wr-hl { list-style: none; margin: 10px 0 0; padding: 0; text-align: left; display: grid; gap: 6px; }
+.wr-hl li { background: rgba(255,255,255,.08); border-radius: 10px; padding: 8px 12px; display: flex; gap: 10px; align-items: baseline; }
+.wr-hl li b { margin-left: auto; white-space: nowrap; }
+.wr-places { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 10px; }
+.wr-places span { background: rgba(255,255,255,.1); border-radius: 8px; padding: 4px 8px; font-size: .85rem; }
+.wr-places span b { display: block; font-size: 1.1rem; }
+.wr-places span.p1 { background: rgba(241,199,91,.35); }
+.wr-ff { text-align: left; margin-top: 10px; }
+.wr-ff p { background: rgba(255,255,255,.08); border-radius: 10px; padding: 8px 12px; margin: 6px 0; }

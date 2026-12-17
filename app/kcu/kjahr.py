@@ -80,8 +80,12 @@ def years(db=None):
                                      "ORDER BY 1 DESC")]
 
 
-def compute(year, db=None):
+def compute(year, db=None, strafen=None):
+    """strafen: Strafen mit auswerten (None = Einstellung „rueckblick_strafen“)."""
     db = db or get_db()
+    if strafen is None:
+        from .logic import wrapped_show_strafen
+        strafen = wrapped_show_strafen()
     res = kstats.Resolver(db)
     year = str(year)
     keep = kstats.counted_ids(db)
@@ -204,7 +208,8 @@ def compute(year, db=None):
         return best
 
     pen = {r["member_id"]: (r["s"], r["c"]) for r in db.execute(
-        "SELECT member_id, SUM(amount) s, COUNT(*) c FROM penalties WHERE substr(date,1,4)=? GROUP BY member_id", (year,))}
+        "SELECT member_id, SUM(amount) s, COUNT(*) c FROM penalties WHERE substr(date,1,4)=? GROUP BY member_id", (year,))} \
+        if strafen else {}
 
     R = []
     for name, s in spieler.items():
@@ -275,10 +280,17 @@ def compute(year, db=None):
     quali = [r for r in R if r["spiele"] >= MIN_SPIELE_QUOTE]
     duo_q = [d for d in duo_list if d["spiele"] >= MIN_SPIELE_DUO]
 
+    def who_of(x):
+        if "spieler1" in x:
+            return [x["spieler1"], x["spieler2"]]
+        if "team1" in x:
+            return [p for p in x["team1"] + x["team2"] if is_member(p)]
+        return [x["name"]]
+
     def top(lst, key, label, wert, n=3, hinweis=lambda x: None):
         pl = []
         for x in sorted(lst, key=key, reverse=True)[:n]:
-            e = {"name": wert(x)[0], "wert": wert(x)[1]}
+            e = {"name": wert(x)[0], "wert": wert(x)[1], "who": who_of(x)}
             if hinweis(x):
                 e["hinweis"] = hinweis(x)
             pl.append(e)

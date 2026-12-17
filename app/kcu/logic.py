@@ -303,3 +303,43 @@ def birthdays(days=14, today=None):
             age = (nxt.year - b.year) if b.year > 1900 else None
             out.append({"m": m, "date": nxt, "days": delta, "age": age})
     return sorted(out, key=lambda x: x["days"])
+
+
+# ---------------------------------------------------------------------------
+# Jahresrückblick: wann wird er freigeschaltet?
+# ---------------------------------------------------------------------------
+WRAPPED_AUTO_FROM = 2027   # ab diesem Jahr automatisch; davor nur von Hand (Admin prüft erst)
+
+
+def second_saturday_dec(year):
+    """Zweiter Samstag im Dezember – der Termin der Dezember-Sitzung."""
+    d = date(year, 12, 1)
+    return d + timedelta(days=(5 - d.weekday()) % 7 + 7)
+
+
+def wrapped_release_date(year):
+    """Automatische Freigabe: eine Woche nach der Dezember-Sitzung."""
+    return second_saturday_dec(year) + timedelta(days=7)
+
+
+def wrapped_state(year, settings=None, today=None):
+    """{'mode': auto|frei|gesperrt, 'available': bool, 'release': date|None}"""
+    from .db import get_settings
+    s = settings if settings is not None else get_settings()
+    today = today or date.today()
+    mode = s.get(f"rueckblick_{year}")
+    mode = mode if mode in ("frei", "gesperrt") else "auto"
+    release = wrapped_release_date(year) if year >= WRAPPED_AUTO_FROM else None
+    if mode == "frei":
+        avail = True
+    elif mode == "gesperrt":
+        avail = False
+    else:
+        avail = year < today.year or (release is not None and year == today.year and today >= release)
+    return {"mode": mode, "available": avail, "release": release}
+
+
+def wrapped_show_strafen(settings=None):
+    from .db import get_settings
+    s = settings if settings is not None else get_settings()
+    return s.get("rueckblick_strafen") == "1"

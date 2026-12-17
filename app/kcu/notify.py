@@ -323,10 +323,32 @@ def run_due():
         sent += deliver([x for x in active if x != m["id"]], f"🎂 {name} hat heute Geburtstag",
                         f"{name} feiert heute{age}. Gratulieren nicht vergessen!", "/mitglieder",
                         key=f"bday-{m['id']}-{today.year}")
-    if today.month == 12 and today.day == 31:
-        sent += deliver(active, f"🎆 Dein KCU-Jahresrückblick {today.year}",
-                        "Strafen, Siege, Sterne & Co. – schau dir an, wie dein Jahr im KCU war!",
-                        f"/rueckblick/{today.year}", key=f"wrapped-{today.year}")
+    sent += _wrapped_checks(db, s, today, active)
+    return sent
+
+
+def _wrapped_checks(db, s, today, active):
+    """Jahresrückblick: Admins nach der Dezember-Sitzung erinnern, alle bei der Freigabe benachrichtigen."""
+    from . import kstats
+    from .logic import second_saturday_dec, wrapped_state
+    sent = 0
+    for y in ([today.year] if today.month == 12 else [today.year - 1] if today.month == 1 else []):
+        st = wrapped_state(y, s, today)
+        if st["available"]:
+            sent += deliver(active, f"🎆 Dein KCU-Jahresrückblick {y}",
+                            "Sterne, Siege, Traumpartner & Co. – schau dir an, wie dein Jahr im KCU war!",
+                            f"/rueckblick/{y}", key=f"wrapped-{y}")
+        elif today.month == 12 and today >= second_saturday_dec(y) and st["mode"] != "gesperrt":
+            sitzung = second_saturday_dec(y).isoformat()
+            keep = kstats.counted_ids(db)
+            dez = [r for r in db.execute("SELECT id FROM kt_tournaments WHERE discipline='kicker' AND date>=? "
+                                         "AND substr(date,1,4)=?", (sitzung, str(y))) if r["id"] in keep]
+            wann = f"am {short_date(st['release'].isoformat())} automatisch" if st["release"] else "erst, wenn du ihn freigibst"
+            body = (f"Rückblick {y} geht {wann} online. "
+                    + ("Es ist noch kein Turnier ab der Dezember-Sitzung eingetragen – fehlt das letzte Spiel noch?"
+                       if not dez else "Das Dezember-Turnier ist drin – kurz drüberschauen und ggf. freigeben."))
+            sent += deliver(_admin_member_ids(), f"🎆 Jahresrückblick {y} prüfen", body, "/rueckblicke",
+                            key=f"wrapped-check-{y}")
     return sent
 
 

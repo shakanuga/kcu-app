@@ -1873,17 +1873,17 @@ def push_test():
 
 @bp.app_template_global()
 def wrapped_year():
+    """Jahr, dessen Rückblick gerade im Menü und auf der Startseite beworben wird (Dezember bis Ende Januar)."""
     t = date.today()
-    if t.month == 12 and t.day == 31:
+    if t.month == 12 and logic.wrapped_state(t.year)["available"]:
         return t.year
-    if t.month == 1:
+    if t.month == 1 and logic.wrapped_state(t.year - 1)["available"]:
         return t.year - 1
     return None
 
 
 def _wrapped_available(year):
-    t = date.today()
-    return year < t.year or (year == t.year and t.month == 12 and t.day == 31)
+    return logic.wrapped_state(year)["available"]
 
 
 def _wrapped_data(year, mid):
@@ -1959,20 +1959,90 @@ def _wrapped_data(year, mid):
         badges.append(("🧱", "Die Mauer", "Die meisten Zu-Null-Siege"))
     if is_top({k: v["kasten_losses"] for k, v in stats.items()}):
         badges.append(("🍺", "Kastenlieferant", "Die meisten 10:0-Pleiten – Prost!"))
-    if pen_rows and pen_rows[0]["member_id"] == mid and pen_rows[0]["s"] > 0:
+    show_pen = logic.wrapped_show_strafen()
+    d["show_pen"] = show_pen
+    if show_pen and pen_rows and pen_rows[0]["member_id"] == mid and pen_rows[0]["s"] > 0:
         badges.append(("💸", "Strafenkönig", "Niemand hat mehr in die Kasse gespült"))
     if is_top(yes_counts):
         badges.append(("🫶", "Der Treue", "Die meisten Zusagen"))
     if is_top(vote_counts):
         badges.append(("🗳️", "Demokrat des Jahres", "Bei den meisten Abstimmungen dabei"))
-    if mine is None and pen_rows:
+    if show_pen and mine is None and pen_rows:
         badges.append(("😇", "Heiliger des Jahres", "Keine einzige Strafe!"))
     if d["k"] and d["k"]["best_streak"] >= 5:
         badges.append(("🔥", "Lauf des Jahres", f"{d['k']['best_streak']} Siege in Folge"))
+    # Jahresstatistik: eigene Saison, Highlights und Fun Facts
+    from . import kjahr
+    j = kjahr.compute(year, db, strafen=show_pen)
+    row = next((r for r in j["rangliste"] if r["mid"] == mid), None)
+    d["j"] = None
+    if row:
+        lab = row["name"]
+        medals = {1: "🥇", 2: "🥈", 3: "🥉"}
+        hl = []
+        for h in j["highlights"]:
+            for i, p in enumerate(h["plaetze"], 1):
+                if lab in p.get("who", []):
+                    hl.append({"medal": medals[i], "platz": i, "titel": h["titel"], "wert": p["wert"], "name": p["name"]})
+                    break
+        hl.sort(key=lambda x: x["platz"])
+        rx = re.compile(r"(?<![\wÄÖÜäöüß])" + re.escape(lab) + r"(?![\wÄÖÜäöüß])")
+        ff = [f for f in j["fun_facts"] if rx.search(f["text"])]
+        d["j"] = {"row": row, "n": len(j["rangliste"]), "turniere": j["turniere"], "highlights": hl[:6],
+                  "fun": ff[:4], "meta": j["meta"]}
+        if any(x["platz"] == 1 and x["titel"].startswith("Kicker-Doofer") for x in hl):
+            badges.append(("🤡", "Kicker-Doofer", "Die meisten letzten Plätze – einer muss es ja machen"))
+        if any(x["platz"] == 1 and x["titel"].startswith("Pechvogel") for x in hl):
+            badges.append(("🐦", "Pechvogel", "Die meisten knappen Niederlagen"))
+        if row["turniersiege"] and row["turniersiege"] == max(r["turniersiege"] for r in j["rangliste"]):
+            badges.insert(0, ("🏆", "Turnierkönig", f"{row['turniersiege']} Turniersiege {year}"))
     if not badges:
         badges.append(("❤️", "Herz des Vereins", "Ohne dich wär's nur halb so lustig"))
     d["badges"] = badges
     return d
+
+
+@bp.route("/rueckblicke", methods=["GET", "POST"])
+def rueckblicke():
+    """Alle Jahre auf einen Blick – für sich selbst; Admins steuern hier die Freigabe."""
+    from . import kjahr
+    db = get_db()
+    if request.method == "POST":
+        if not auth.can("admin"):
+            abort(403)
+        y = request.form.get("jahr", type=int)
+        mode = request.form.get("modus")
+        if y and mode in ("auto", "frei", "gesperrt"):
+            was = logic.wrapped_state(y)["available"]
+            db.execute("DELETE FROM settings WHERE key=?", (f"rueckblick_{y}",)) if mode == "auto" else None
+            db.commit()
+            if mode != "auto":
+                set_setting(f"rueckblick_{y}", mode)
+            if not was and logic.wrapped_state(y)["available"]:
+                from . import notify
+                notify.deliver_async(notify.active_member_ids(), f"🎆 Dein KCU-Jahresrückblick {y}",
+                                     "Sterne, Siege, Traumpartner & Co. – schau dir an, wie dein Jahr im KCU war!",
+                                     f"/rueckblick/{y}", key=f"wrapped-{y}")
+            flash(f"Rückblick {y}: {dict(auto='automatisch', frei='freigegeben', gesperrt='gesperrt')[mode]}.", "ok")
+        if "strafen" in request.form:
+            set_setting("rueckblick_strafen", "1" if request.form.get("strafen") == "1" else "0")
+            flash("Gespeichert.", "ok")
+        return redirect(url_for("main.rueckblicke"))
+    mid = g.user.get("id")
+    years = sorted({int(y) for y in kjahr.years(db)} | {date.today().year}, reverse=True)
+    rows = []
+    for y in years:
+        st = logic.wrapped_state(y)
+        r = None
+        if mid:
+            j = kjahr.compute(y, db, strafen=False)
+            r = next((x for x in j["rangliste"] if x["mid"] == mid), None)
+            n = len(j["rangliste"])
+        rows.append({"year": y, "st": st, "row": r, "n": n if mid else 0})
+    members = db.execute("SELECT id, name, short FROM members WHERE status IN ('aktiv','ehren') ORDER BY sort, name").fetchall() \
+        if auth.can("admin") else []
+    return render_template("rueckblicke.html", rows=rows, members=members, me=mid,
+                           show_pen=logic.wrapped_show_strafen(), today=date.today())
 
 
 @bp.route("/rueckblick")
@@ -1981,8 +2051,9 @@ def rueckblick(year=None):
     year = year or wrapped_year() or (date.today().year - 1)
     preview = request.args.get("vorschau") and auth.can("admin")
     if not _wrapped_available(year) and not preview:
-        return render_template("rueckblick_wait.html", year=year,
-                               days=(date(year, 12, 31) - date.today()).days)
+        st = logic.wrapped_state(year)
+        return render_template("rueckblick_wait.html", year=year, release=st["release"],
+                               days=(st["release"] - date.today()).days if st["release"] else None)
     mid = g.user.get("id")
     if preview and request.args.get("mitglied", type=int):
         mid = request.args.get("mitglied", type=int)
