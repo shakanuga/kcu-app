@@ -62,6 +62,8 @@
           <a href="{{ url_for('main.mitglieder') }}">👥 Mitglieder</a>
           <a href="{{ url_for('main.benachrichtigungen') }}">🔔 Benachrichtigungen</a>
           {% if user.id %}<a href="{{ url_for('main.kalender') }}">📅 Kalender abonnieren</a>{% endif %}
+          {% if wrapped_year() %}<a href="{{ url_for('main.rueckblick', year=wrapped_year()) }}">🎆 Jahresrückblick {{ wrapped_year() }}</a>{% endif %}
+          <a href="{{ url_for('main.rueckblicke') }}">🗓️ Meine Rückblicke</a>
           {% if can('admin') %}<a href="{{ url_for('main.admin') }}">⚙️ Admin</a>{% endif %}
         </div>
       </details>

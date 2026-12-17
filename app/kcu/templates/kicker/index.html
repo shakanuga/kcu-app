@@ -8,6 +8,7 @@
   </div>
   <div class="actions">
     <a class="btn" href="{{ url_for('kicker.jahr', year=year|int) if year else url_for('kicker.jahr') }}">📊 Jahresstatistik</a>
+    <a class="btn" href="{{ url_for('main.rueckblicke') }}">🎆 Rückblicke</a>
     {% if settings.kickertool_url %}<a class="btn" href="{{ settings.kickertool_url }}" target="_blank" rel="noopener">Kickertool öffnen ↗</a>{% endif %}
     {% if user.id or can('kicker_verwalten') %}<a class="btn btn-primary" href="{{ url_for('kicker.neu') }}">+ Turnier starten</a>{% endif %}
   </div>
