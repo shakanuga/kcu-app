@@ -310,6 +310,38 @@
     });
     document.addEventListener('keydown', e => { if (e.key === 'ArrowRight' || e.key === ' ') go(cur() + 1); if (e.key === 'ArrowLeft') go(cur() - 1); });
     mark();
+
+    // Musik: startet beim ersten Tippen/Wischen (Browser erlauben keinen Autostart mit Ton), Stumm-Knopf merkt sich die Wahl
+    const audio = document.querySelector('[data-wr-audio]');
+    const mute = document.querySelector('[data-wr-mute]');
+    if (audio && mute) {
+      let muted = false, started = false;
+      try { muted = localStorage.getItem('kcu-wr-mute') === '1'; } catch (e) { /* egal */ }
+      const target = 0.8;
+      const paint = () => { mute.textContent = muted ? '🔇' : '🔊'; mute.classList.toggle('off', muted); };
+      const fadeIn = () => {
+        audio.volume = 0;
+        const t0 = performance.now();
+        const step = now => { audio.volume = Math.min(target, target * (now - t0) / 2500); if (audio.volume < target && !audio.paused) requestAnimationFrame(step); };
+        requestAnimationFrame(step);
+      };
+      const start = () => {
+        if (started || muted) return;
+        started = true;
+        const s = parseInt(audio.dataset.start || '0', 10);
+        if (s > 0) { try { audio.currentTime = s; } catch (e) { /* noch nicht geladen */ } }
+        audio.play().then(fadeIn).catch(() => { started = false; });
+      };
+      ['click', 'touchstart', 'keydown', 'scroll'].forEach(ev => (ev === 'scroll' ? wr : document).addEventListener(ev, start, { passive: true }));
+      mute.addEventListener('click', e => {
+        e.stopPropagation();
+        muted = !muted;
+        try { localStorage.setItem('kcu-wr-mute', muted ? '1' : '0'); } catch (err) { /* egal */ }
+        if (muted) audio.pause(); else { started = false; start(); }
+        paint();
+      });
+      paint();
+    }
   }
 
   // Kopieren-Knöpfe

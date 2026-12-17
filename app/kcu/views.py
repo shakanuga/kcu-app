@@ -6,10 +6,10 @@ from datetime import date, datetime, timedelta
 from functools import wraps
 
 from flask import (Blueprint, abort, flash, g, jsonify, redirect, render_template, request,
-                   send_file, send_from_directory, session, url_for)
+                   current_app, send_file, send_from_directory, session, url_for)
 
 from . import auth, logic, media
-from .db import get_db, set_setting
+from .db import get_db, get_settings, set_setting
 
 bp = Blueprint("main", __name__)
 
@@ -2002,6 +2002,35 @@ def _wrapped_data(year, mid):
     return d
 
 
+MUSIK_EXT = (".mp3", ".m4a", ".ogg")
+
+
+def _musik_dir():
+    d = os.path.join(current_app.config["DATA_DIR"], "rueckblick-musik")
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def _musik_file(year):
+    """Song fürs Jahr: <Data>/rueckblick-musik/<Jahr>.mp3 (oder .m4a/.ogg) – Datei einfach so benennen."""
+    d = _musik_dir()
+    for ext in MUSIK_EXT:
+        f = os.path.join(d, f"{year}{ext}")
+        if os.path.isfile(f):
+            return f
+    return None
+
+
+@bp.route("/rueckblick/<int:year>/musik")
+def rueckblick_musik(year):
+    f = _musik_file(year)
+    if not f:
+        abort(404)
+    if not (_wrapped_available(year) or auth.can("admin")):
+        abort(403)
+    return send_from_directory(os.path.dirname(f), os.path.basename(f), conditional=True, max_age=86400)
+
+
 @bp.route("/rueckblicke", methods=["GET", "POST"])
 def rueckblicke():
     """Alle Jahre auf einen Blick – für sich selbst; Admins steuern hier die Freigabe."""
@@ -2027,6 +2056,27 @@ def rueckblicke():
         if "strafen" in request.form:
             set_setting("rueckblick_strafen", "1" if request.form.get("strafen") == "1" else "0")
             flash("Gespeichert.", "ok")
+        my = request.form.get("musik_jahr", type=int)
+        if my:
+            up = request.files.get("musik")
+            if request.form.get("musik_loeschen"):
+                f = _musik_file(my)
+                if f:
+                    os.remove(f)
+                flash(f"Song für {my} entfernt.", "ok")
+            elif up and up.filename:
+                ext = os.path.splitext(up.filename)[1].lower()
+                if ext not in MUSIK_EXT:
+                    flash("Bitte eine MP3 (oder M4A/OGG) hochladen.", "error")
+                else:
+                    old = _musik_file(my)
+                    if old:
+                        os.remove(old)
+                    up.save(os.path.join(_musik_dir(), f"{my}{ext}"))
+                    flash(f"Song für {my} gespeichert.", "ok")
+            start = request.form.get("musik_start", type=int)
+            if start is not None:
+                set_setting(f"rueckblick_musik_start_{my}", str(max(0, start)))
         return redirect(url_for("main.rueckblicke"))
     mid = g.user.get("id")
     years = sorted({int(y) for y in kjahr.years(db)} | {date.today().year}, reverse=True)
@@ -2038,7 +2088,11 @@ def rueckblicke():
             j = kjahr.compute(y, db, strafen=False)
             r = next((x for x in j["rangliste"] if x["mid"] == mid), None)
             n = len(j["rangliste"])
-        rows.append({"year": y, "st": st, "row": r, "n": n if mid else 0})
+        mf = _musik_file(y)
+        rows.append({"year": y, "st": st, "row": r, "n": n if mid else 0,
+                     "musik": os.path.basename(mf) if mf else None,
+                     "musik_mb": round(os.path.getsize(mf) / 1e6, 1) if mf else 0,
+                     "musik_start": get_settings().get(f"rueckblick_musik_start_{y}") or "0"})
     members = db.execute("SELECT id, name, short FROM members WHERE status IN ('aktiv','ehren') ORDER BY sort, name").fetchall() \
         if auth.can("admin") else []
     return render_template("rueckblicke.html", rows=rows, members=members, me=mid,
@@ -2060,7 +2114,9 @@ def rueckblick(year=None):
     if not mid:
         flash("Der Rückblick ist pro Mitglied – als Admin ohne Mitgliedseintrag gibt's nur die Vorschau mit ?vorschau=1&mitglied=ID.", "error")
         return redirect(url_for("main.start"))
-    return render_template("rueckblick.html", d=_wrapped_data(year, mid), preview=preview)
+    musik = url_for("main.rueckblick_musik", year=year) if _musik_file(year) else None
+    start = int(get_settings().get(f"rueckblick_musik_start_{year}") or 0)
+    return render_template("rueckblick.html", d=_wrapped_data(year, mid), preview=preview, musik=musik, musik_start=start)
 
 
 # =============================================================================

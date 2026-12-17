@@ -66,6 +66,34 @@
     </tbody>
   </table>
   </div>
+  <h4 class="mt">🎵 Musik je Jahr</h4>
+  <p class="small muted">Eine MP3 pro Jahr – läuft in Dauerschleife, sobald man die erste Folie antippt, mit Stumm-Knopf.
+    Hochladen hier oder die Datei direkt auf dem Server ablegen: <code>appdata/kcu/data/rueckblick-musik/2026.mp3</code>.
+    Ideal: 1–3 Minuten, 128–192 kbit/s, unter 10 MB. „Start ab“ springt z. B. direkt zum Refrain.</p>
+  <div class="table-wrap">
+  <table class="tbl">
+    <thead><tr><th>Jahr</th><th>Song</th><th>Hochladen / ändern</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td><b>{{ r.year }}</b></td>
+        <td>{% if r.musik %}{{ r.musik }} <span class="muted small">({{ r.musik_mb }} MB)</span><br>
+          <audio controls preload="none" src="{{ url_for('main.rueckblick_musik', year=r.year) }}" style="max-width:220px"></audio>{% else %}<span class="muted">–</span>{% endif %}</td>
+        <td>
+          <form method="post" enctype="multipart/form-data" class="inline-form">
+            <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="musik_jahr" value="{{ r.year }}">
+            <input type="file" name="musik" accept=".mp3,.m4a,.ogg,audio/*">
+            <label class="small">Start ab <input type="number" name="musik_start" value="{{ r.musik_start }}" min="0" style="width:70px"> s</label>
+            <button class="btn btn-small">Speichern</button>
+            {% if r.musik %}<button class="btn btn-small" name="musik_loeschen" value="1">Entfernen</button>{% endif %}
+          </form>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+
   <form method="post" class="inline-form mt">
     <input type="hidden" name="csrf" value="{{ csrf_token }}">
     <label class="check"><input type="hidden" name="strafen" value="0"><input type="checkbox" name="strafen" value="1" {{ 'checked' if show_pen }} onchange="this.form.submit()"> Strafen im Rückblick und in der Jahresstatistik zeigen</label>

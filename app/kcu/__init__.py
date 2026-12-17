@@ -8,7 +8,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 
 from . import auth, db, logic, media
 
-VERSION = "2.11.1"
+VERSION = "2.12.0"
 
 
 def _secret_key(data_dir):

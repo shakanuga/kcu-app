@@ -14,6 +14,10 @@
 {% set k = d.k %}
 <div class="wr-progress" data-wr-progress></div>
 <a class="wr-close" href="{{ url_for('main.start') }}" aria-label="Schließen">✕</a>
+{% if musik %}
+<audio data-wr-audio src="{{ musik }}" data-start="{{ musik_start }}" loop preload="auto"></audio>
+<button class="wr-mute" data-wr-mute type="button" aria-label="Musik an/aus">🔊</button>
+{% endif %}
 <main class="wr" data-wrapped>
 
   <section class="wr-slide s-red">
