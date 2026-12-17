@@ -19,13 +19,34 @@
 <form class="card form" method="post">
   <input type="hidden" name="csrf" value="{{ csrf_token }}">
   <textarea name="data" hidden>{{ raw }}</textarea>
-  <p>{{ names | selectattr('state', 'equalto', 'ok') | list | length }} Zuordnungen und
+  <p>{{ tours | selectattr('state', 'equalto', 'ok') | list | length }} Turnier-Änderungen,
+     {{ names | selectattr('state', 'equalto', 'ok') | list | length }} Zuordnungen und
      {{ events | selectattr('state', 'in', ['neu', 'notiz']) | list | length }} Termine werden übernommen.</p>
   <div class="actions">
     <button class="btn btn-primary" name="apply" value="1">Übernehmen</button>
     <a class="btn" href="{{ url_for('kicker.vorschlaege') }}">Abbrechen</a>
   </div>
 </form>
+
+{% if tours %}
+<section class="card">
+  <h3>Turniere</h3>
+  <div class="table-wrap">
+  <table class="tbl">
+    <thead><tr><th>Datum</th><th>Turnier</th><th>Änderung</th></tr></thead>
+    <tbody>
+    {% for e in tours %}
+    <tr class="{{ 'row-warn' if e.state == 'fehler' }}">
+      <td class="small">{{ e.datum | date_de if e.datum }}</td>
+      <td>{{ e.turnier }}{% if e.notiz %}<br><small class="muted">{{ e.notiz }}</small>{% endif %}</td>
+      <td>{% if e.state == 'fehler' %}<small class="red">{{ e.msg }}</small>{% elif e.state == 'skip' %}<small class="muted">keine Änderung</small>{% else %}{{ e.text | join(' · ') }}{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endif %}
 
 <div class="grid-2">
   <section class="card">
