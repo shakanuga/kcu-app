@@ -461,11 +461,17 @@ def _ensure_standings(db, tid):
 
 
 def _unknown_names(db, res):
+    """Offene Namen – nur aus Turnieren, die für die Statistik zählen und noch nicht geprüft sind.
+    Teamnamen von Feiern oder Spaßrunden, die nicht zählen, müssen nicht zugeordnet werden."""
     counts = defaultdict(int)
     last = {}
     where = defaultdict(dict)
+    keep = kstats.counted_ids(db)
     for r in db.execute("SELECT m.tournament_id, m.team1, m.team2, t.date, t.name FROM kt_matches m "
-                        "JOIN kt_tournaments t ON t.id=m.tournament_id WHERE t.discipline='kicker'"):
+                        "JOIN kt_tournaments t ON t.id=m.tournament_id WHERE t.discipline='kicker' "
+                        "AND t.names_checked IS NULL"):
+        if r["tournament_id"] not in keep:
+            continue
         for n in json.loads(r["team1"]) + json.loads(r["team2"]):
             if not res.known(n, r["tournament_id"]):
                 counts[n] += 1
