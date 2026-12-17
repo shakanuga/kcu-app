@@ -210,7 +210,8 @@ def turnier(tid):
     return render_template("kicker/turnier.html", t=t, rounds=sorted(rounds.items(), key=order),
                            standings=st, res=res, n=len(matches), bracket=bracket, bye=kmodes.BYE,
                            wertung=kstats.counting_info(db).get(tid, (False, "auto")),
-                           names=names, members=members, next_unchecked=nxt, hints=hints)
+                           names=names, members=members, next_unchecked=nxt, hints=hints,
+                           guest_names=res.guest_names() if names is not None else [])
 
 
 NAME_KINDS = ("gast", "platzhalter")
@@ -256,7 +257,9 @@ def _name_rows(db, tid, matches, standings, res):
         mid, kind, src = res.lookup(r["name"], tid)
         gmid, gkind, gsrc = res.lookup(r["name"])
         r["mid"], r["kind"], r["src"] = mid, kind, src
-        r["auto"] = (res.label(r["name"]) if gmid else {"gast": "Gast", "unbekannt": "unbekannt"}.get(gkind, gkind))
+        r["guest"] = res.guest(r["name"], tid) or ""
+        r["auto"] = (res.label(r["name"]) if gmid else (f"Gast {res.guest(r['name'])}".strip() if gkind == "gast" else
+                     {"unbekannt": "unbekannt", "platzhalter": "Platzhalter"}.get(gkind, gkind)))
         r["sel"] = ("" if k not in own else (str(own[k][0]) if own[k][1] == "mitglied" and own[k][0] else own[k][1]))
         r["mates"] = ", ".join(res.label(x, tid) if not res.placeholder(x, tid) else "(allein)"
                                for x, _ in sorted(r["mates"].items(), key=lambda kv: -kv[1])[:4])
@@ -324,8 +327,10 @@ def _save_names(db, tid, form):
         if val == "":
             db.execute("DELETE FROM kt_names WHERE tournament_id=? AND name=?", (tid, name))
         elif val in NAME_KINDS:
-            db.execute("INSERT INTO kt_names(tournament_id, name, member_id, kind) VALUES (?,?,NULL,?) "
-                       "ON CONFLICT(tournament_id, name) DO UPDATE SET member_id=NULL, kind=excluded.kind", (tid, name, val))
+            guest = (" ".join((form.get("g__" + key[3:]) or "").split())[:40] or None) if val == "gast" else None
+            db.execute("INSERT INTO kt_names(tournament_id, name, member_id, kind, guest) VALUES (?,?,NULL,?,?) "
+                       "ON CONFLICT(tournament_id, name) DO UPDATE SET member_id=NULL, kind=excluded.kind, "
+                       "guest=excluded.guest", (tid, name, val, guest))
         elif val.isdigit():
             db.execute("INSERT INTO kt_names(tournament_id, name, member_id, kind) VALUES (?,?,?,'mitglied') "
                        "ON CONFLICT(tournament_id, name) DO UPDATE SET member_id=excluded.member_id, kind='mitglied'",
@@ -502,7 +507,8 @@ def _plan_suggestions(db, data):
         elif art == "auto":
             e["ziel"] = "Automatisch (Zuordnung entfernen)"
         elif art in NAME_KINDS:
-            e["ziel"] = {"gast": "Gast", "platzhalter": "Platzhalter"}[art]
+            e["gast"] = " ".join(str(z.get("gast") or "").split())[:40] if art == "gast" else ""
+            e["ziel"] = {"gast": "Gast", "platzhalter": "Platzhalter"}[art] + (f" „{e['gast']}“" if e.get("gast") else "")
         elif art == "mitglied":
             mid = res.member_id(z.get("spieler"))
             if not mid:
@@ -512,6 +518,25 @@ def _plan_suggestions(db, data):
         else:
             e["state"], e["msg"] = "fehler", f"unbekannte Art „{art}“"
         names.append(e)
+    aliases = []
+    for z in data.get("spitznamen") or []:
+        k = kstats.Resolver._key(z.get("name"))
+        art = z.get("art")
+        e = {"name": z.get("name"), "key": k, "art": art, "state": "ok", "gast": "", "mid": None}
+        if not k or art not in ("mitglied", "gast", "platzhalter", "loeschen"):
+            e["state"], e["msg"] = "fehler", "Name oder Art fehlt"
+        elif art == "mitglied":
+            e["mid"] = res.member_id(z.get("spieler"))
+            if not e["mid"]:
+                e["state"], e["msg"] = "fehler", f"Mitglied „{z.get('spieler')}“ nicht gefunden"
+            else:
+                e["ziel"] = res.label(z.get("spieler"))
+        elif art == "gast":
+            e["gast"] = " ".join(str(z.get("gast") or "").split())[:40]
+            e["ziel"] = "Gast" + (f" „{e['gast']}“" if e["gast"] else "")
+        else:
+            e["ziel"] = {"platzhalter": "Platzhalter", "loeschen": "Spitzname entfernen"}[art]
+        aliases.append(e)
     tours = []
     wl = {None: "automatisch", 1: "zählt", 0: "zählt nicht"}
     for z in data.get("turniere") or []:
@@ -563,11 +588,22 @@ def _plan_suggestions(db, data):
         else:
             e["state"], e["msg"] = "neu", "wird als Termin angelegt"
         events.append(e)
-    return names, events, tours
+    return names, events, tours, aliases
 
 
-def _apply_suggestions(db, names, events, tours=()):
+def _apply_suggestions(db, names, events, tours=(), aliases=()):
     n_names = n_ev = 0
+    for e in aliases:
+        if e["state"] != "ok":
+            continue
+        if e["art"] == "loeschen":
+            db.execute("DELETE FROM player_aliases WHERE alias=?", (e["key"],))
+            continue
+        mid = e["mid"] if e["art"] == "mitglied" else None
+        db.execute("INSERT INTO player_aliases(alias, member_id, ignore, guest, placeholder) VALUES (?,?,?,?,?) "
+                   "ON CONFLICT(alias) DO UPDATE SET member_id=excluded.member_id, ignore=excluded.ignore, "
+                   "guest=excluded.guest, placeholder=excluded.placeholder",
+                   (e["key"], mid, int(e["art"] != "mitglied"), e["gast"] or None, int(e["art"] == "platzhalter")))
     for e in tours:
         if e["state"] != "ok":
             continue
@@ -582,7 +618,7 @@ def _apply_suggestions(db, names, events, tours=()):
         if e["state"] != "ok":
             continue
         val = "" if e["art"] == "auto" else (str(e["mid"]) if e["art"] == "mitglied" else e["art"])
-        n_names += _save_names(db, e["tid"], {"n__" + e["name"]: val})
+        n_names += _save_names(db, e["tid"], {"n__" + e["name"]: val, "g__" + e["name"]: e.get("gast") or ""})
     for e in tours:
         if e["state"] == "ok" and e["changes"].get("names_checked"):
             db.execute("UPDATE kt_tournaments SET names_checked=datetime('now') WHERE id=?", (e["tid"],))
@@ -608,24 +644,25 @@ def _apply_suggestions(db, names, events, tours=()):
 @require("kicker_verwalten")
 def vorschlaege():
     db = get_db()
-    names = events = tours = None
+    names = events = tours = aliases = None
     raw = ""
     if request.method == "POST":
         up = request.files.get("file")
         raw = up.read(5 * 1024 * 1024).decode("utf-8-sig", "replace") if up and up.filename else (request.form.get("data") or "")
         try:
             data = json.loads(raw)
-            names, events, tours = _plan_suggestions(db, data)
+            names, events, tours, aliases = _plan_suggestions(db, data)
         except (ValueError, json.JSONDecodeError) as e:
             flash(f"Datei nicht verstanden: {e}", "error")
             return redirect(url_for("kicker.vorschlaege"))
         if request.form.get("apply"):
-            nn, ne = _apply_suggestions(db, names, events, tours)
+            nn, ne = _apply_suggestions(db, names, events, tours, aliases)
             db.commit()
             nt = sum(1 for e in tours if e["state"] == "ok")
-            flash(f"Übernommen: {nt} Turnier-Änderungen, {nn} Namenszuordnungen, {ne} Termine.", "ok")
+            na = sum(1 for e in aliases if e["state"] == "ok")
+            flash(f"Übernommen: {nt} Turnier-Änderungen, {na} Spitznamen, {nn} Namenszuordnungen, {ne} Termine.", "ok")
             return redirect(url_for("kicker.turniere", d="kicker"))
-    return render_template("kicker/vorschlaege.html", names=names, events=events, tours=tours, raw=raw)
+    return render_template("kicker/vorschlaege.html", names=names, events=events, tours=tours, aliases=aliases, raw=raw)
 
 
 @bp.route("/pruefexport.json")
@@ -642,7 +679,8 @@ def pruefexport():
         "hinweis": "Enthält Vereinsdaten – nicht öffentlich teilen.",
         "mitglieder": [{"id": m["id"], "name": m["name"], "kurz": m["short"], "status": m["status"]}
                        for m in sorted(res.members.values(), key=lambda m: m["id"])],
-        "spitznamen": [{"name": r["alias"], "mitglied_id": r["member_id"], "gast": bool(r["ignore"])}
+        "spitznamen": [{"name": r["alias"], "mitglied_id": r["member_id"], "gast": bool(r["ignore"]) and not r["placeholder"],
+                        "platzhalter": bool(r["placeholder"]), "gastname": r["guest"]}
                        for r in db.execute("SELECT * FROM player_aliases ORDER BY alias")],
         "termine": [], "turniere": [],
     }
@@ -672,7 +710,8 @@ def pruefexport():
         namen = []
         for n, c in sorted(raws.items(), key=lambda kv: kv[0].lower()):
             mid, kind, src = res.lookup(n, tid)
-            namen.append({"name": n, "spiele": c, "mitglied_id": mid, "art": kind, "quelle": src})
+            namen.append({"name": n, "spiele": c, "mitglied_id": mid, "art": kind, "quelle": src,
+                          "gastname": res.guest(n, tid)})
         zaehlt, grund = info.get(tid, (False, "auto"))
         times = [m["played_at"] for m in ms if m["played_at"]]
         out["turniere"].append({
@@ -702,13 +741,17 @@ def namen():
             if val == "":
                 continue
             if val == "gast":
-                db.execute("INSERT INTO player_aliases(alias, member_id, ignore) VALUES (?, NULL, 1) "
-                           "ON CONFLICT(alias) DO UPDATE SET member_id=NULL, ignore=1", (alias,))
+                db.execute("INSERT INTO player_aliases(alias, member_id, ignore, placeholder) VALUES (?, NULL, 1, 0) "
+                           "ON CONFLICT(alias) DO UPDATE SET member_id=NULL, ignore=1, placeholder=0", (alias,))
+            elif val == "platzhalter":
+                db.execute("INSERT INTO player_aliases(alias, member_id, ignore, placeholder, guest) VALUES (?, NULL, 1, 1, NULL) "
+                           "ON CONFLICT(alias) DO UPDATE SET member_id=NULL, ignore=1, placeholder=1, guest=NULL", (alias,))
             elif val == "loeschen":
                 db.execute("DELETE FROM player_aliases WHERE alias=?", (alias,))
             elif val.isdigit():
-                db.execute("INSERT INTO player_aliases(alias, member_id, ignore) VALUES (?, ?, 0) "
-                           "ON CONFLICT(alias) DO UPDATE SET member_id=excluded.member_id, ignore=0", (alias, int(val)))
+                db.execute("INSERT INTO player_aliases(alias, member_id, ignore, placeholder, guest) VALUES (?, ?, 0, 0, NULL) "
+                           "ON CONFLICT(alias) DO UPDATE SET member_id=excluded.member_id, ignore=0, placeholder=0, guest=NULL",
+                           (alias, int(val)))
             else:
                 continue
             n += 1

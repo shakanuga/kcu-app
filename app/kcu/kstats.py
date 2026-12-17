@@ -19,15 +19,23 @@ class Resolver:
         self.members = {r["id"]: dict(r) for r in db.execute("SELECT id, name, short, number, status FROM members")}
         self.alias = {}
         self.ignored = set()
-        for r in db.execute("SELECT alias, member_id, ignore FROM player_aliases"):
-            if r["ignore"]:
+        self.ph = set()
+        self.guests = {}   # (turnier | None, name) -> Gastname
+        for r in db.execute("SELECT alias, member_id, ignore, guest, placeholder FROM player_aliases"):
+            if r["placeholder"]:
+                self.ph.add(r["alias"])
+            elif r["ignore"]:
                 self.ignored.add(r["alias"])
+                if r["guest"]:
+                    self.guests[(None, r["alias"])] = r["guest"]
             elif r["member_id"]:
                 self.alias[r["alias"]] = r["member_id"]
         self.tmap = {}   # (turnier, name) -> (member_id | None, art)
-        for r in db.execute("SELECT tournament_id, name, member_id, kind FROM kt_names"):
+        for r in db.execute("SELECT tournament_id, name, member_id, kind, guest FROM kt_names"):
             if r["kind"] != "mitglied" or r["member_id"] in self.members:
                 self.tmap[(r["tournament_id"], r["name"])] = (r["member_id"] if r["kind"] == "mitglied" else None, r["kind"])
+                if r["kind"] == "gast" and r["guest"]:
+                    self.guests[(r["tournament_id"], r["name"])] = r["guest"]
         self.auto = {}
         first_count = defaultdict(int)
         for m in self.members.values():
@@ -53,6 +61,8 @@ class Resolver:
         if tid is not None and (tid, k) in self.tmap:
             mid, kind = self.tmap[(tid, k)]
             return mid, kind, "turnier"
+        if k in self.ph:
+            return None, "platzhalter", "spitzname"
         if k in self.ignored:
             return None, "gast", "spitzname"
         if k in self.alias:
@@ -60,6 +70,17 @@ class Resolver:
         if k in self.auto:
             return self.auto[k], "mitglied", "automatisch"
         return None, "unbekannt", None
+
+    def guest(self, name, tid=None):
+        """Name des Gasts (falls vergeben), sonst None."""
+        mid, kind, src = self.lookup(name, tid)
+        if kind != "gast":
+            return None
+        k = self._key(name)
+        return (self.guests.get((tid, k)) if src == "turnier" else None) or self.guests.get((None, k))
+
+    def guest_names(self):
+        return sorted(set(self.guests.values()), key=str.lower)
 
     def member_id(self, name, tid=None):
         return self.lookup(name, tid)[0]
@@ -72,7 +93,8 @@ class Resolver:
         if mid:
             m = self.members[mid]
             return m["short"] or m["name"]
-        return name
+        g = self.guest(name, tid)
+        return f"{g} (Gast)" if g else name
 
     def known(self, name, tid=None):
         return self.lookup(name, tid)[1] != "unbekannt"

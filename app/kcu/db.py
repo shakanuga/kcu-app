@@ -422,6 +422,14 @@ def init_db(app):
     kt_cols = {r[1] for r in conn.execute("PRAGMA table_info(kt_tournaments)")}
     if "guest_token" not in kt_cols:
         conn.execute("ALTER TABLE kt_tournaments ADD COLUMN guest_token TEXT")   # Gast-Link für die TV-Ansicht
+    kn_cols = {r[1] for r in conn.execute("PRAGMA table_info(kt_names)")}
+    if "guest" not in kn_cols:            # Name des Gasts (z. B. „Vossi“) – nur zur Wiedererkennung, zählt nicht
+        conn.execute("ALTER TABLE kt_names ADD COLUMN guest TEXT")
+    pa_cols = {r[1] for r in conn.execute("PRAGMA table_info(player_aliases)")}
+    if "guest" not in pa_cols:
+        conn.execute("ALTER TABLE player_aliases ADD COLUMN guest TEXT")
+    if "placeholder" not in pa_cols:      # Fantasiename für einen fehlenden Spieler (z. B. „Batmans tote Eltern“)
+        conn.execute("ALTER TABLE player_aliases ADD COLUMN placeholder INTEGER NOT NULL DEFAULT 0")
     if "names_checked" not in kt_cols:   # Zeitpunkt, an dem die Spielernamen von Hand geprüft wurden
         conn.execute("ALTER TABLE kt_tournaments ADD COLUMN names_checked TEXT")
     if "counts" not in kt_cols:

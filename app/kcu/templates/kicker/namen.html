@@ -10,6 +10,7 @@
 <select name="map__{{ name }}">
   <option value="">– offen lassen –</option>
   <option value="gast" {{ 'selected' if current == 'gast' }}>Gast (nicht zählen)</option>
+  <option value="platzhalter" {{ 'selected' if current == 'platzhalter' }}>Platzhalter (Mitspieler allein)</option>
   {% for m in members %}<option value="{{ m.id }}" {{ 'selected' if current == m.id }}>{{ m.short or m.name }}{% if m.status != 'aktiv' %} ({{ m.status }}){% endif %}</option>{% endfor %}
   {% if with_delete %}<option value="loeschen">Zuordnung entfernen</option>{% endif %}
 </select>
@@ -42,8 +43,8 @@
       <table class="tbl names-tbl">
         <tbody>
         {% for a in aliases %}
-          <tr><td>{{ a.alias }}</td><td>→ {% if a.ignore %}<span class="muted">Gast</span>{% else %}<b>{{ a.short or a.name }}</b>{% endif %}</td>
-            <td>{{ member_select(a.alias, 'gast' if a.ignore else a.member_id, true) }}</td></tr>
+          <tr><td>{{ a.alias }}</td><td>→ {% if a.placeholder %}<span class="muted">Platzhalter</span>{% elif a.ignore %}<span class="muted">Gast{% if a.guest %} „{{ a.guest }}“{% endif %}</span>{% else %}<b>{{ a.short or a.name }}</b>{% endif %}</td>
+            <td>{{ member_select(a.alias, 'platzhalter' if a.placeholder else ('gast' if a.ignore else a.member_id), true) }}</td></tr>
         {% endfor %}
         </tbody>
       </table>

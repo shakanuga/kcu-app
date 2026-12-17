@@ -1012,3 +1012,4 @@ details.more summary { cursor: pointer; color: var(--muted); font-weight: 600; }
 .nm-games li.won { border-left: 3px solid var(--green); padding-left: 6px; margin-left: -9px; }
 .nm-games li.lost { border-left: 3px solid rgba(228,66,53,.6); padding-left: 6px; margin-left: -9px; }
 .nm-else { display: block; margin-top: 2px; }
+.names-tbl .guest-in { display: block; margin-top: 4px; font-size: .85rem; padding: 6px 8px; min-width: 160px; }

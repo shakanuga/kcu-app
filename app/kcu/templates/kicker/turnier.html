@@ -60,12 +60,16 @@
             <option value="gast" {{ 'selected' if r.sel == 'gast' }}>Gast (zählt nicht)</option>
             <option value="platzhalter" {{ 'selected' if r.sel == 'platzhalter' }}>Platzhalter (Mitspieler allein)</option>
           </select>
+          <input class="guest-in" name="g__{{ r.name }}" value="{{ r.guest if r.sel == 'gast' }}" list="gastnamen"
+                 placeholder="Gastname (nur bei Gast, optional)" maxlength="40">
         </td>
       </tr>
       {% endfor %}
       </tbody>
     </table>
     </div>
+    <datalist id="gastnamen">{% for g in guest_names %}<option value="{{ g }}">{% endfor %}</datalist>
+    <p class="small muted">Gastname: z. B. „Vossi“ – damit erkennt man den Gast wieder (auch wenn er sich mal „Vossimilian“ nennt). Er zählt trotzdem nicht in der Statistik.</p>
     <label class="check"><input type="checkbox" name="geprueft" value="1" checked> Turnier als geprüft markieren</label>
     <div class="actions">
       <button class="btn btn-primary">Zuordnung speichern</button>

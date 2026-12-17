@@ -20,6 +20,7 @@
   <input type="hidden" name="csrf" value="{{ csrf_token }}">
   <textarea name="data" hidden>{{ raw }}</textarea>
   <p>{{ tours | selectattr('state', 'equalto', 'ok') | list | length }} Turnier-Änderungen,
+     {{ aliases | selectattr('state', 'equalto', 'ok') | list | length }} Spitznamen,
      {{ names | selectattr('state', 'equalto', 'ok') | list | length }} Zuordnungen und
      {{ events | selectattr('state', 'in', ['neu', 'notiz']) | list | length }} Termine werden übernommen.</p>
   <div class="actions">
@@ -28,6 +29,13 @@
   </div>
 </form>
 
+{% if aliases %}
+<section class="card">
+  <h3>Spitznamen (gelten in allen Turnieren)</h3>
+  <ul class="feed">{% for e in aliases %}<li><span class="feed-who">{{ e.name }}</span>
+    <span class="feed-what {{ 'red' if e.state == 'fehler' }}">→ {{ e.ziel if e.state == 'ok' else e.msg }}</span></li>{% endfor %}</ul>
+</section>
+{% endif %}
 {% if tours %}
 <section class="card">
   <h3>Turniere</h3>
