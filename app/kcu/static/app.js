@@ -415,7 +415,7 @@
     box.className = 'lightbox';
     box.innerHTML = '<img alt=""><button class="lb-close" aria-label="Schließen">✕</button>' +
       (links.length > 1 ? '<button class="lb-btn lb-prev" aria-label="Zurück">‹</button><button class="lb-btn lb-next" aria-label="Weiter">›</button>' : '') +
-      '<div class="lb-bar"><span class="lb-cap"></span><a class="lb-dl" href="#" download>Original laden</a></div>';
+      '<div class="lb-bar"><span class="lb-cap"></span><a class="lb-dl" href="#" download>⬇ Original herunterladen</a></div>';
     document.body.appendChild(box);
     box.addEventListener('click', e => { if (e.target === box) close(); });
     box.querySelector('.lb-close').onclick = close;

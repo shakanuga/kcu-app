@@ -522,7 +522,90 @@ def galerie(rel=""):
     for part in [p for p in rel.split("/") if p]:
         acc = f"{acc}/{part}" if acc else part
         crumbs.append((part, acc))
-    return render_template("galerie.html", missing=False, rel=rel, crumbs=crumbs, listing=listing)
+    album = None
+    if rel:
+        fs = _album_files(media.safe_photo_path(rel))
+        if fs:
+            album = {"count": len(fs), "mb": round(sum(f[2] for f in fs) / 1e6)}
+    return render_template("galerie.html", missing=False, rel=rel, crumbs=crumbs, listing=listing, album=album)
+
+
+def _album_files(path):
+    """Alle Bilder und Videos eines Albums (mit Unterordnern) – (absoluter Pfad, Name im ZIP, Größe)."""
+    out = []
+    for root, dirs, files in os.walk(path):
+        dirs[:] = sorted(d for d in dirs if not d.startswith((".", "@")))
+        for f in sorted(files, key=str.lower):
+            if f.startswith(".") or os.path.splitext(f)[1].lower() not in media.IMAGE_EXT | media.VIDEO_EXT:
+                continue
+            ab = os.path.join(root, f)
+            out.append((ab, os.path.relpath(ab, path), os.path.getsize(ab)))
+    return out
+
+
+class _ZipSink:
+    """Nimmt ZIP-Bytes entgegen, damit sie gleich gestreamt werden können (nichts landet auf der Platte)."""
+
+    def __init__(self):
+        self.buf = bytearray()
+        self.pos = 0
+
+    def write(self, b):
+        self.buf += b
+        self.pos += len(b)
+        return len(b)
+
+    def tell(self):
+        return self.pos
+
+    def flush(self):
+        pass
+
+    def take(self):
+        out = bytes(self.buf)
+        self.buf.clear()
+        return out
+
+
+@bp.route("/galerie-zip/<path:rel>")
+def galerie_zip(rel):
+    """Ganzes Album als ZIP – wird beim Herunterladen gebaut und direkt gestreamt (Fotos ungepackt, geht schnell)."""
+    import zipfile
+    from flask import Response, stream_with_context
+    path = media.safe_photo_path(rel)
+    if not path or not os.path.isdir(path) or os.path.realpath(path) == os.path.realpath(media.photos_dir()):
+        abort(404)
+    files = _album_files(path)
+    if not files:
+        abort(404)
+    name = os.path.basename(path.rstrip(os.sep)) or "Album"
+
+    def gen():
+        sink = _ZipSink()
+        zf = zipfile.ZipFile(sink, "w", zipfile.ZIP_STORED, allowZip64=True)
+        for ab, arc, _ in files:
+            try:
+                zi = zipfile.ZipInfo.from_file(ab, arc)
+                zi.compress_type = zipfile.ZIP_STORED
+                with open(ab, "rb") as src, zf.open(zi, "w", force_zip64=True) as dst:
+                    while True:
+                        chunk = src.read(1024 * 1024)
+                        if not chunk:
+                            break
+                        dst.write(chunk)
+                        if len(sink.buf) >= 1024 * 1024:
+                            yield sink.take()
+            except OSError:
+                continue
+            yield sink.take()
+        zf.close()
+        yield sink.take()
+
+    from urllib.parse import quote
+    fn = f"KCU-{name}.zip"
+    return Response(stream_with_context(gen()), mimetype="application/zip", headers={
+        "Content-Disposition": f"attachment; filename=\"{fn.encode('ascii', 'replace').decode()}\"; filename*=UTF-8''{quote(fn)}",
+        "Cache-Control": "no-store"})
 
 
 @bp.route("/foto/<size>/<path:rel>")

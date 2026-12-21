@@ -44,7 +44,7 @@ wie eine App auf den Startbildschirm legen.
 | **Geburtstage** | Erinnerung am Morgen an alle anderen 🎂 |
 | **Vorstand** | private Notizen und Abstimmungen – nur mit der Rolle „Vorstand“, auch Admins sehen sie sonst nicht |
 | **Projekte** | geheime Planungskassen (z. B. Mannschaftsfahrt), erst nach Freigabe für alle sichtbar |
-| **Archiv** | Galerie (Ordner auf dem Server, Lightbox), Merch-Museum, Protokolle (Markdown, Import aus PDF), Satzung (PDF) |
+| **Archiv** | Galerie (Ordner auf dem Server, Lightbox, Download pro Bild und ganzes Album als ZIP), Merch-Museum, Protokolle (Markdown, Import aus PDF), Satzung (PDF) |
 | **Jahresrückblick** | für jedes Mitglied im Stil von „Spotify Wrapped“: Sitzungen, Sterne, Traumpartner, eigene Saison mit Platzierungen, Highlights und Fun Facts aus der Jahresstatistik, Titel des Jahres; Strafen optional. Freigabe automatisch eine Woche nach der Dezember-Sitzung (vorher Push an Admins) oder von Hand; „Meine Rückblicke“ zeigt alle Jahre; pro Jahr ein eigener Song (MP3 im Data-Ordner `rueckblick-musik/<Jahr>.mp3` oder per Upload) mit Stumm-Knopf |
 
 ### Strafen & Kasse

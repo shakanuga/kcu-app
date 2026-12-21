@@ -10,6 +10,12 @@
     <a href="{{ url_for('main.galerie') }}">Alle Alben</a>
     {% for name, path in crumbs %}<span>›</span><a href="{{ url_for('main.galerie', rel=path) }}">{{ name }}</a>{% endfor %}
   </nav>
+  {% if album %}
+  <div class="album-dl">
+    <a class="btn btn-small" href="{{ url_for('main.galerie_zip', rel=rel) }}" download>⬇ Ganzes Album herunterladen</a>
+    <span class="small muted">{{ album.count }} Datei{{ '' if album.count == 1 else 'en' }}{% if listing.folders %} inkl. Unteralben{% endif %} · ca. {{ album.mb if album.mb else '<1' }} MB als ZIP</span>
+  </div>
+  {% endif %}
 
   {% if listing.folders %}
   <div class="albums">
@@ -25,12 +31,16 @@
   {% if listing.images or listing.videos %}
   <div class="photos" data-lightbox-group>
     {% for i in listing.images %}
-    <a class="photo" href="{{ url_for('main.foto', size='medium', rel=i.rel) }}" data-lightbox data-original="{{ url_for('main.foto', size='original', rel=i.rel) }}" data-caption="{{ i.name }}">
-      <img loading="lazy" src="{{ url_for('main.foto', size='thumb', rel=i.rel) }}" alt="{{ i.name }}">
-    </a>
+    <div class="photo">
+      <a href="{{ url_for('main.foto', size='medium', rel=i.rel) }}" data-lightbox data-original="{{ url_for('main.foto', size='original', rel=i.rel, dl=1) }}" data-caption="{{ i.name }}">
+        <img loading="lazy" src="{{ url_for('main.foto', size='thumb', rel=i.rel) }}" alt="{{ i.name }}">
+      </a>
+      <a class="photo-dl" href="{{ url_for('main.foto', size='original', rel=i.rel, dl=1) }}" download="{{ i.name }}" title="Original herunterladen" aria-label="Herunterladen">⬇</a>
+    </div>
     {% endfor %}
     {% for v in listing.videos %}
-    <div class="photo video"><video controls preload="metadata" src="{{ url_for('main.foto', size='original', rel=v.rel) }}"></video></div>
+    <div class="photo video"><video controls preload="metadata" src="{{ url_for('main.foto', size='original', rel=v.rel) }}"></video>
+      <a class="photo-dl" href="{{ url_for('main.foto', size='original', rel=v.rel, dl=1) }}" download="{{ v.name }}" title="Video herunterladen" aria-label="Herunterladen">⬇</a></div>
     {% endfor %}
   </div>
   {% endif %}
