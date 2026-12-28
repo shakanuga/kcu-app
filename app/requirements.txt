@@ -3,7 +3,7 @@ gunicorn>=27.0.1
 pyjwt[crypto]>=2.15.1
 pillow>=13.0.0
 pillow-heif>=1.9.0
-markdown>=3.11.4
+markdown>=3.11.5
 tzdata
 pypdf>=7.4.1
 openpyxl>=3.1.5
